@@ -63,6 +63,18 @@ public sealed class OverlayOptions
     public int AbsStrength { get; set; } = 70;
 }
 
+/// <summary>Keypad, gilt für alle Profile. Standard aus, damit niemand versehentlich Tasten verliert.</summary>
+public sealed class KeypadSettings
+{
+    public bool On { get; set; }
+    /// <summary>1, 2 oder 5 Liter je Tastendruck</summary>
+    public int FuelStep { get; set; } = 1;
+    /// <summary>Taste je Funktion (<see cref="KeyCode"/>), 0 = keine</summary>
+    public Dictionary<string, int> Keys { get; set; } = [];
+
+    public void UseNumpad() => Keys = KeypadAction.All.ToDictionary(a => a.Id, a => a.DefaultKey);
+}
+
 public sealed class Profile
 {
     public string Name { get; set; } = "";
@@ -78,8 +90,60 @@ public sealed class AppSettings
     public Dictionary<string, OverlayLayout> Layout { get; set; } = [];
     public OverlayOptions Options { get; set; } = new();
     public List<Profile> Profiles { get; set; } = [];
+    public KeypadSettings Keypad { get; set; } = new();
+    /// <summary>manual, windows oder iracing</summary>
+    public string StartMode { get; set; } = "manual";
+    /// <summary>Profil automatisch nach Session wechseln</summary>
+    public bool AutoProfile { get; set; }
+    /// <summary>Profil je Session (practice, qualify, race), leer = nicht wechseln</summary>
+    public Dictionary<string, string> SessionProfiles { get; set; } = [];
+    public bool Log { get; set; }
+
+    public static readonly IReadOnlyList<(string Session, string Profile)> Sessions = [("practice", "Training"), ("qualify", "Quali"), ("race", "Rennen")];
 
     public Profile Active => Profiles.First(p => p.Name == ActiveProfile);
+
+    /// <summary>Freier Name: "Rennen", "Rennen 2", "Rennen 3" ...</summary>
+    public string FreeName(string wanted, Profile? self = null)
+    {
+        wanted = wanted.Trim();
+        if (wanted.Length > 30) wanted = wanted[..30].Trim();
+        if (wanted.Length == 0) wanted = "Profil";
+        string name = wanted;
+        for (int i = 2; Profiles.Any(p => p != self && p.Name == name); i++) name = $"{wanted} {i}";
+        return name;
+    }
+
+    /// <summary>Neues Profil als Kopie eines vorhandenen, steht direkt dahinter</summary>
+    public Profile AddProfile(Profile from, string name)
+    {
+        var p = new Profile { Name = FreeName(name), Overlays = from.Overlays.ToDictionary(o => o.Key, o => new OverlaySettings { On = o.Value.On, Opacity = o.Value.Opacity }) };
+        Profiles.Insert(Profiles.IndexOf(from) + 1, p);
+        return p;
+    }
+
+    public void RenameProfile(Profile p, string name)
+    {
+        string old = p.Name;
+        p.Name = FreeName(name, p);
+        if (ActiveProfile == old) ActiveProfile = p.Name;
+        foreach (string s in SessionProfiles.Where(s => s.Value == old).Select(s => s.Key).ToArray()) SessionProfiles[s] = p.Name;
+    }
+
+    /// <summary>Das letzte Profil bleibt immer erhalten.</summary>
+    public bool DeleteProfile(Profile p)
+    {
+        if (Profiles.Count < 2 || !Profiles.Remove(p)) return false;
+        if (ActiveProfile == p.Name) ActiveProfile = Profiles[0].Name;
+        foreach (string s in SessionProfiles.Where(s => s.Value == p.Name).Select(s => s.Key).ToArray()) SessionProfiles[s] = "";
+        return true;
+    }
+
+    /// <summary>Unabhängige Kopie, zum Zurücknehmen einer Übernahme</summary>
+    public AppSettings Clone() => JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(this))!.Normalize();
+
+    public void CopyFrom(AppSettings o) => (ActiveProfile, Layout, Options, Profiles, Keypad, StartMode, AutoProfile, SessionProfiles, Log)
+        = (o.ActiveProfile, o.Layout, o.Options, o.Profiles, o.Keypad, o.StartMode, o.AutoProfile, o.SessionProfiles, o.Log);
 
     /// <summary>Fehlendes ergänzen und Unmögliches begrenzen, damit eine beschädigte Datei nie stört.</summary>
     public AppSettings Normalize()
@@ -105,6 +169,23 @@ public sealed class AppSettings
                     p.Overlays[info.Id] = o = new() { Opacity = info.Opacity };
                 o.Opacity = Math.Clamp(o.Opacity, OverlaySettings.MinOpacity, OverlaySettings.MaxOpacity);
             }
+        }
+        Keypad ??= new();
+        Keypad.Keys ??= [];
+        if (Keypad.Keys.Count == 0) Keypad.UseNumpad();
+        var used = new HashSet<int>();
+        foreach (KeypadAction a in KeypadAction.All)
+        {
+            int key = Keypad.Keys.GetValueOrDefault(a.Id);
+            Keypad.Keys[a.Id] = key is > 0 and < 0x200 && !KeyCode.UsedByIRacing(key) && !KeyCode.IsModifier(key) && used.Add(key) ? key : 0;
+        }
+        if (Keypad.FuelStep is not (1 or 2 or 5)) Keypad.FuelStep = 1;
+        if (StartMode is not ("manual" or "windows" or "iracing")) StartMode = "manual";
+        SessionProfiles ??= [];
+        foreach ((string session, string profile) in Sessions)
+        {
+            if (!SessionProfiles.TryGetValue(session, out string? name) || name is null) name = profile;
+            SessionProfiles[session] = Profiles.Any(p => p.Name == name) ? name : "";
         }
         if (Options.DeltaRef is not ("own" or "optimal" or "session")) Options.DeltaRef = "own";
         if (Options.MapRotation is not (0 or 90 or 180 or 270)) Options.MapRotation = 0;
@@ -147,6 +228,7 @@ public sealed class AppSettings
         public int PitLoss { get; set; }
     }
 }
+
 /// <summary>Liest und schreibt die Einstellungen als JSON-Datei.</summary>
 public sealed class SettingsStore(string path)
 {

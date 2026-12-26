@@ -27,6 +27,8 @@ public sealed class RadarCalculator
     private const int MaxCars = 64;
     /// <summary>Länge eines Autos in Metern: näher kann keines in der eigenen Spur sein</summary>
     private const double CarLength = 4.6;
+    /// <summary>Ab dieser Entfernung in Metern erscheint das Radar (Wunsch von Daniel, vorher 8), und ab dieser verschwindet es wieder</summary>
+    private const double ShowFrom = 12, HideFrom = 14;
     /// <summary>Anteil, mit dem eine neue Messung Abstand und Geschwindigkeit korrigiert</summary>
     private const double Follow = 0.3, FollowSpeed = 0.04;
 
@@ -81,7 +83,7 @@ public sealed class RadarCalculator
         {
             if (cars.Exists(r => r.Index == i)) continue;
             double d = c.Ahead, far = Math.Abs(d);
-            near |= far < (_shown ? 10 : 8);        // etwas später ausblenden als einblenden, damit es an der Grenze nicht flackert
+            near |= far < (_shown ? HideFrom : ShowFrom);        // etwas später ausblenden als einblenden, damit es an der Grenze nicht flackert
             int lane = 1;
             if (far < CarLength && c.Side is { } was) lane = was;       // war eben noch daneben
             else if (far < 3) continue;                                 // daneben, aber weit weg, und die Seite ist unbekannt

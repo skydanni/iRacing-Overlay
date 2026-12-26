@@ -14,6 +14,8 @@ public interface ICarSource : IDisposable
     int PitLoss { set; }
     /// <summary>Streckenkarte in der nächsten sauberen Runde neu aufzeichnen</summary>
     void RecordTrackAgain();
+    /// <summary>Befehle an iRacings Boxenmenü. Wirkt nur, wenn der Fahrer im Auto sitzt.</summary>
+    void Send(IReadOnlyList<PitCommand> commands);
 }
 
 /// <summary>Demo-Daten mit denselben Formeln wie Source.snapshot im Python-Skript.</summary>
@@ -28,6 +30,7 @@ public sealed class DemoSource : ICarSource
     public string DeltaRef { set => _deltaRef = value; }
     public int PitLoss { set => _pitLoss = value; }
     public void RecordTrackAgain() { }
+    public void Send(IReadOnlyList<PitCommand> commands) { }
 
     public CarFrame Read()
     {

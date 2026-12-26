@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using IRacingOverlay.Core;
 
 namespace IRacingOverlay.Sdk;
@@ -50,6 +51,17 @@ public sealed class IRacingSource : ICarSource
 
     public CarFrame? Read() => _current;
 
+    private static readonly uint Broadcast = RegisterWindowMessageW("IRSDK_BROADCASTMSG");
+
+    public void Send(IReadOnlyList<PitCommand> commands)
+    {
+        const int allWindows = 0xFFFF, pitCommand = 9;
+        foreach (PitCommand c in commands) SendNotifyMessageW(allWindows, Broadcast, pitCommand | c.Mode << 16, c.Value & 0xFFFF);
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern uint RegisterWindowMessageW(string name);
+    [DllImport("user32.dll")] private static extern bool SendNotifyMessageW(nint window, uint message, nint wParam, nint lParam);
+
     public void Dispose()
     {
         _stop.Cancel();
@@ -84,7 +96,7 @@ public sealed class IRacingSource : ICarSource
                         tables = _tables.Update(memory, _calculator.OwnBest);
                         tablesAt = last.TotalSeconds;
                     }
-                    frame = frame with { Tables = tables, Around = _around.Update(memory, _calculator, tables, last.TotalSeconds) };
+                    frame = frame with { PitMenu = PitMenu.From(memory), Tables = tables, Around = _around.Update(memory, _calculator, tables, last.TotalSeconds) };
                     if (frame.Around is { Radar: { } radar } around)        // Zeitpunkt der Messung, damit das Radar bis zum Zeichnen weiterrechnen kann
                         frame = frame with { Around = around with { Radar = radar with { Stamp = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency } } };
                     _current = frame;

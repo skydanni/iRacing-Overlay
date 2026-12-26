@@ -40,6 +40,8 @@ public sealed record CarFrame
     public Tables? Tables { get; init; }
     /// <summary>Karte, Radar, Flagge und Vorfall</summary>
     public Surroundings? Around { get; init; }
+    /// <summary>Boxenmenü, null = keine Verbindung</summary>
+    public PitMenu? PitMenu { get; init; }
 }
 
 /// <summary>Tank, Verbrauch je Runde und Renndistanz (Vorlage: fuel_info)</summary>

@@ -265,6 +265,101 @@ public class ReferenceTests
     }
 
     [Fact]
+    public void BoxenbefehleUndRueckmeldung()
+    {
+        int n = 0;
+        foreach (JsonElement r in Load("boxenmenue.jsonl"))
+        {
+            var t = new Fake(JsonSerializer.SerializeToElement(new { }), r.GetProperty("values"), SessionNode.Parse(r.GetProperty("yaml").GetString()!));
+            PitMenu menu = PitMenu.From(t);
+            string act = r.GetProperty("act").GetString()!;
+            SameJson(r.GetProperty("sent"), JsonSerializer.SerializeToElement(menu.Commands(act, r.GetProperty("step").GetDouble()).Select(c => new[] { c.Mode, c.Value })), $"{act} {r}");
+            Assert.Equal(r.GetProperty("text").GetString(), menu.Text(act));
+            n++;
+        }
+        Assert.Equal(1500, n);
+    }
+
+    [Fact]
+    public void TastenWieImOriginal()
+    {
+        AppSettings s = new AppSettings().Normalize();
+        Assert.False(s.Keypad.On);
+        foreach (JsonElement r in Load("tasten.jsonl"))
+        {
+            int code = KeyCode.From(r.GetProperty("vk").GetInt32(), r.GetProperty("ext").GetInt32() == 1);
+            Assert.Equal(r.GetProperty("act").GetString(), s.Keypad.Keys.FirstOrDefault(k => k.Value == code).Key);
+        }
+        foreach (int free in new[] { KeyCode.NumDivide, KeyCode.NumTimes, KeyCode.Num0 + 7, KeyCode.Num0 + 8 }) Assert.DoesNotContain(free, s.Keypad.Keys.Values);
+    }
+
+    [Fact]
+    public void ProfileAnlegenUmbenennenLoeschen()
+    {
+        AppSettings s = new AppSettings().Normalize();
+        s.ActiveProfile = "Rennen";
+        s.Active.Overlays["fuel"].Opacity = 80;
+        Profile copy = s.AddProfile(s.Active, "Rennen");
+        Assert.Equal("Rennen 2", copy.Name);
+        copy.Overlays["fuel"].Opacity = 20;
+        Assert.Equal(80, s.Active.Overlays["fuel"].Opacity);
+        s.RenameProfile(s.Active, "  Nacht ");
+        Assert.Equal(("Nacht", "Nacht"), (s.ActiveProfile, s.SessionProfiles["race"]));
+        s.RenameProfile(copy, "Quali");
+        Assert.Equal("Quali 2", copy.Name);
+        Assert.True(s.DeleteProfile(s.Active));
+        Assert.Equal(("Training", ""), (s.ActiveProfile, s.SessionProfiles["race"]));
+        while (s.Profiles.Count > 1) Assert.True(s.DeleteProfile(s.Profiles[^1]));
+        Assert.False(s.DeleteProfile(s.Active));
+        Assert.Equal("Training", s.Clone().ActiveProfile);
+        Assert.Equal("", s.Clone().SessionProfiles["race"]);
+    }
+
+    [Fact]
+    public void EinstellungenDesPythonOverlaysUebernehmen()
+    {
+        AppSettings s = new AppSettings().Normalize();
+        Assert.Equal(0, PythonImport.Apply("kein json", s));
+        Assert.Equal(0, PythonImport.Apply("{\"scale\": 2.0}", s));
+        Assert.Equal(100, s.Layout["fuel"].Scale);
+        Assert.Equal(2, PythonImport.Apply("{\"delta_x\": 842, \"delta_y\": 675, \"fuel_x\": -5, \"fuel_y\": 920, \"track_x\": 1, \"scale\": 1.25, \"alpha\": 0.65, \"ref\": \"session\", \"pitloss\": 30, \"map_rot\": 90, \"map_flip\": true, \"fuel_step\": 5, \"pitkeys\": true}", s));
+        Assert.Equal((842, 675, 125), (s.Layout["delta"].X, s.Layout["delta"].Y, s.Layout["delta"].Scale));
+        Assert.Equal((-5, 1200), (s.Layout["fuel"].X, s.Layout["track"].X));
+        Assert.All(s.Profiles, p => Assert.Equal((65, 35, 35), (p.Overlays["fuel"].Opacity, p.Overlays["delta"].Opacity, p.Overlays["radar"].Opacity)));
+        Assert.Equal(("session", 30, 90, true, 5, true), (s.Options.DeltaRef, s.Options.PitLoss, s.Options.MapRotation, s.Options.MapFlip, s.Keypad.FuelStep, s.Keypad.On));
+        PythonImport.Apply("{\"delta_x\": 1, \"delta_y\": 2, \"scale\": 9, \"ref\": \"x\", \"fuel_step\": 3}", s);
+        Assert.Equal((200, "own", 1, true), (s.Layout["delta"].Scale, s.Options.DeltaRef, s.Keypad.FuelStep, s.Keypad.On));
+    }
+
+    [Fact]
+    public void RadarErscheintAb12Metern()
+    {
+        double? first = null, last = null;
+        foreach ((double now, double[] real, Radar? r) in Approach())
+        {
+            if (r is null) continue;
+            first ??= real[1];
+            last = real[1];
+            Assert.Contains(r.Cars, c => c.Index == 1);
+        }
+        Assert.InRange(first!.Value, -12.1, -11.9);
+        Assert.InRange(last!.Value, 13.9, 14.1);
+    }
+
+    /// <summary>Ein Auto kommt mit 3 m/s von hinten und fährt links vorbei.</summary>
+    private static IEnumerable<(double Now, double[] True, Radar? Radar)> Approach()
+    {
+        var radar = new RadarCalculator();
+        for (int k = 0; k < 800; k++)
+        {
+            double real = -20 + 3 * k / 60.0;
+            var arrays = new { CarIdxLapDistPct = new[] { 0.5, 0.5 + real / 5000 }, CarIdxTrackSurface = new[] { 3, 3 }, CarIdxOnPitRoad = new[] { 0, 0 } };
+            var values = new { PlayerCarIdx = 0, OnPitRoad = 0, CarLeftRight = Math.Abs(real) < 4.8 ? 2 : 1 };
+            yield return (k / 60.0, [0, real], radar.Update(new Fake(JsonSerializer.SerializeToElement(arrays), JsonSerializer.SerializeToElement(values), SessionNode.Parse("a: 1")), 5000, 10 + k / 60.0));
+        }
+    }
+
+    [Fact]
     public void WeisseFlaggeNur15Sekunden()
     {
         var around = new SurroundingsCalculator();
