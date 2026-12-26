@@ -50,13 +50,16 @@
     </Border>
 
     <Border DockPanel.Dock="Left" Width="180" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0" Padding="12">
-      <StackPanel>
+      <DockPanel LastChildFill="False">
+        <TextBlock DockPanel.Dock="Bottom" Text="© 2026 Daniel Gienger" Foreground="{StaticResource Muted}" FontSize="12" Margin="12,0,0,4"/>
+      <StackPanel DockPanel.Dock="Top">
         <RadioButton Style="{StaticResource Nav}" Content="Overlays" IsChecked="{Binding Page, Converter={StaticResource Is}, ConverterParameter=Overlays}"/>
         <RadioButton Style="{StaticResource Nav}" Content="Profile" IsChecked="{Binding Page, Converter={StaticResource Is}, ConverterParameter=Profile}"/>
         <RadioButton Style="{StaticResource Nav}" Content="Keypad" IsChecked="{Binding Page, Converter={StaticResource Is}, ConverterParameter=Keypad}"/>
         <RadioButton Style="{StaticResource Nav}" Content="Start" IsChecked="{Binding Page, Converter={StaticResource Is}, ConverterParameter=Start}"/>
         <RadioButton Style="{StaticResource Nav}" Content="Allgemein" IsChecked="{Binding Page, Converter={StaticResource Is}, ConverterParameter=Allgemein}"/>
       </StackPanel>
+      </DockPanel>
     </Border>
 
     <DockPanel Margin="18,12,0,0">

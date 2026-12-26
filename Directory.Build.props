@@ -4,5 +4,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Version>0.1.0</Version>
+    <Copyright>© 2026 Daniel Gienger</Copyright>
   </PropertyGroup>
 </Project>
