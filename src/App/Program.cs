@@ -10,9 +10,10 @@ namespace IRacingOverlay.App;
 /// --demo                Demo-Daten statt iRacing
 /// --einstellungen DATEI andere Einstellungsdatei (zum Testen)
 /// Prüfhilfen, die sich sofort wieder beenden:
-/// --bild DATEI          Bild von "Gang &amp; Tempo"
+/// --bild ORDNER         Bilder aller fertigen Anzeigen
 /// --bild-config DATEI   Bild des Config-Fensters, mit --optionen aufgeklappt
-/// --messen S DATEI      S Sekunden Leistung messen, mit --anzahl N Kopien</summary>
+/// --messen S DATEI      S Sekunden Leistung messen, mit --anzahl N Kopien
+/// --rohwerte S DATEI    S Sekunden echte iRacing-Werte mitschreiben, ohne Fenster</summary>
 public static class Program
 {
     [STAThread]
@@ -21,12 +22,18 @@ public static class Program
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Theme.xaml") });
 
-        if (After(args, "--bild") is { } picture) { DevTools.SaveGearPicture(picture); return; }
+        FrameClock.UseThread = !args.Contains("--takt-wpf");
+        if (After(args, "--bild") is { } picture) { DevTools.SavePanelPictures(picture); return; }
         if (After(args, "--bild-config") is { } config) { DevTools.SaveConfigPicture(config, args.Contains("--optionen")); return; }
         if (Number(After(args, "--messen")) is { } seconds && After(args, "--messen", 2) is { } file)
         {
             DevTools.Measure(app, Math.Clamp(Number(After(args, "--anzahl")) ?? 1, 1, 30), seconds, file);
             app.Run();
+            return;
+        }
+        if (Number(After(args, "--rohwerte")) is { } duration && After(args, "--rohwerte", 2) is { } log)
+        {
+            DevTools.LogLive(duration, log);
             return;
         }
         Run(app, args.Contains("--demo"), new SettingsStore(After(args, "--einstellungen") ?? SettingsStore.DefaultPath));
@@ -35,8 +42,8 @@ public static class Program
     private static void Run(Application app, bool demo, SettingsStore store)
     {
         AppSettings settings = store.Load();
-        // Die Verbindung zu iRacing kommt in Schritt 3, bis dahin gibt es nur die Demo-Quelle.
-        var overlays = new OverlayManager(demo ? new DemoSource() : null, settings);
+        using ICarSource source = demo ? new DemoSource() : new IRacingSource(IRacingSource.ReferenceFolder);
+        var overlays = new OverlayManager(source, settings);
 
         // Beim Ziehen eines Reglers nicht bei jedem Zwischenwert auf die Platte schreiben.
         var save = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
@@ -47,8 +54,12 @@ public static class Program
             id => { overlays.Apply(id); SaveSoon(); },
             () => { overlays.ApplyProfile(); SaveSoon(); })
         {
-            Connected = demo,
             Status = demo ? "Demo-Modus" : "Warte auf iRacing",
+        };
+        overlays.Checked += connected =>
+        {
+            model.Connected = connected;
+            if (!demo) model.Status = connected ? "iRacing verbunden" : "Warte auf iRacing";
         };
         overlays.PositionChanged += SaveSoon;
 

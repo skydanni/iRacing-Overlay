@@ -1,0 +1,110 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Media;
+using IRacingOverlay.Core;
+
+namespace IRacingOverlay.App;
+
+/// <summary>Gemeinsame Grundlage der gezeichneten Anzeigen. Maße, Schriftgrößen (in Punkt) und Farben sind die
+/// der Python-Vorlage. Eckenradien sind halbiert, weil Tk seine geglätteten Ecken nur halb so rund zeichnet.</summary>
+public abstract class DrawnPanel : OverlayPanel
+{
+    protected enum Align { Left, Center, Right }
+
+    protected static readonly Typeface Mono = Face("Consolas", FontWeights.Bold);
+    protected static readonly Typeface Sans = Face("Segoe UI", FontWeights.Normal);
+    protected static readonly Typeface SansBold = Face("Segoe UI", FontWeights.Bold);
+    protected static readonly Typeface SansBoldItalic = Face("Segoe UI", FontWeights.Bold, FontStyles.Italic);
+    private static readonly ConcurrentDictionary<string, Brush> Brushes = new();
+    private static readonly ConcurrentDictionary<(string, double), Pen> Pens = new();
+
+    private readonly double _w, _h;
+    private double _scale = 1;
+
+    protected DrawnPanel(double width, double height)
+    {
+        (_w, _h) = (width, height);
+        Scale = 1;
+    }
+
+    public sealed override double Scale
+    {
+        set
+        {
+            _scale = value;
+            Width = _w * value;
+            Height = _h * value;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>In Grundgröße zeichnen, die Vergrößerung ist schon eingestellt.</summary>
+    protected abstract void Draw(DrawingContext dc);
+
+    /// <summary>Wie oft wirklich gezeichnet wurde (für die Leistungsmessung)</summary>
+    public int DrawCount { get; private set; }
+
+    protected sealed override void OnRender(DrawingContext dc)
+    {
+        DrawCount++;
+        dc.PushTransform(new ScaleTransform(_scale, _scale));
+        Draw(dc);
+        dc.Pop();
+    }
+
+    protected static Brush Fill(string hex) => Brushes.GetOrAdd(hex, h =>
+    {
+        var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(h));
+        b.Freeze();
+        return b;
+    });
+
+    protected static Pen Line(string hex, double width = 1) => Pens.GetOrAdd((hex, width), k =>
+    {
+        var p = new Pen(Fill(k.Item1), k.Item2) { LineJoin = PenLineJoin.Round };
+        p.Freeze();
+        return p;
+    });
+
+    protected void Frame(DrawingContext dc, string fill, string border, double radius) =>
+        dc.DrawRoundedRectangle(Fill(fill), Line(border), new Rect(2, 2, _w - 4, _h - 4), radius, radius);
+
+    protected static void Bar(DrawingContext dc, string color, double x0, double y0, double x1, double y1)
+    {
+        if (x1 > x0) dc.DrawRectangle(Fill(color), null, new Rect(x0, y0, x1 - x0, y1 - y0));
+    }
+
+    /// <summary>Text, senkrecht mittig um y.</summary>
+    protected void Text(DrawingContext dc, string text, double x, double y, Typeface face, double points, string color, Align align = Align.Center)
+    {
+        var ft = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face,
+            points * 96 / 72, Fill(color), VisualTreeHelper.GetDpi(this).PixelsPerDip * _scale);
+        double w = ft.WidthIncludingTrailingWhitespace;
+        dc.DrawText(ft, new Point(align switch { Align.Left => x, Align.Right => x - w, _ => x - w / 2 }, y - ft.Height / 2));
+    }
+
+    private static Typeface Face(string family, FontWeight weight, FontStyle? style = null) =>
+        new(new FontFamily(family), style ?? FontStyles.Normal, weight, FontStretches.Normal);
+}
+
+/// <summary>Anzeige, die nur bei sichtbaren Änderungen neu gezeichnet wird.</summary>
+public abstract class ViewPanel<T>(double width, double height, Func<CarFrame, T> build) : DrawnPanel(width, height) where T : struct, IEquatable<T>
+{
+    private T? _view;
+
+    public override void Update(CarFrame frame)
+    {
+        T view = build(frame);
+        if (_view is { } old && old.Equals(view)) return;
+        _view = view;
+        InvalidateVisual();
+    }
+
+    protected sealed override void Draw(DrawingContext dc)
+    {
+        if (_view is { } v) Draw(dc, v);
+    }
+
+    protected abstract void Draw(DrawingContext dc, T v);
+}

@@ -1,0 +1,136 @@
+using System.Text.Json;
+using IRacingOverlay.Core;
+using IRacingOverlay.Sdk;
+using Xunit;
+
+namespace IRacingOverlay.Tests;
+
+/// <summary>Vergleich mit Werten aus dem Python-Original (tests/referenzwerte.py).</summary>
+public class ReferenceTests
+{
+    private static List<JsonElement> Load(string name) =>
+        [.. File.ReadLines(Path.Combine(AppContext.BaseDirectory, "referenz", name)).Select(l => JsonDocument.Parse(l).RootElement)];
+
+    private static double? Num(JsonElement e, string key) =>
+        e.TryGetProperty(key, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
+
+    private static bool Flag(JsonElement e, string key) => e.TryGetProperty(key, out JsonElement v) && v.ValueKind == JsonValueKind.True;
+
+    private static void Same(double? expected, double? actual, string what)
+    {
+        if (expected is { } a && actual is { } b) Assert.True(Math.Abs(a - b) < 1e-7, $"{what}: {a} statt {b}");
+        else Assert.True(expected is null && actual is null, $"{what}: Python {expected}, C# {actual}");
+    }
+
+    private static void SameFuel(JsonElement d, FuelInfo f, string what)
+    {
+        Same(Num(d, "fuel"), f.Liters, what + " Tank");
+        Same(Num(d, "f_cur"), f.Current, what + " aktuell");
+        Same(Num(d, "f_avg"), f.Average, what + " Schnitt");
+        Same(Num(d, "f_last"), f.Last, what + " letzte");
+        Same(Num(d, "lap_prog"), f.Progress, what + " Fortschritt");
+        Same(Num(d, "race_laps"), f.RaceLaps, what + " Runden");
+        Assert.Equal(Flag(d, "race_est"), f.Estimated);
+    }
+
+    [Fact]
+    public void DemoDaten()
+    {
+        foreach (JsonElement row in Load("demo.jsonl"))
+        {
+            JsonElement d = row.GetProperty("d");
+            CarFrame f = DemoSource.At(row.GetProperty("t").GetDouble());
+            string at = "t=" + row.GetProperty("t");
+            Same(Num(d, "gear"), f.Gear, at);
+            Same(Num(d, "kmh"), f.Kmh, at);
+            Same(Num(d, "rpm"), f.Rpm, at);
+            Same(Num(d, "shift_rpm"), f.ShiftRpm, at);
+            Same(Num(d, "tc"), f.Tc, at);
+            Same(Num(d, "abs_"), f.Abs, at);
+            Same(Num(d, "thr"), f.Throttle, at);
+            Same(Num(d, "brk"), f.Brake, at);
+            Same(Num(d, "steer"), f.Steering, at);
+            Same(Num(d, "best"), f.Best, at);
+            Same(Num(d, "lap_cur"), f.LapTime, at);
+            Same(Flag(d, "delta_ok") ? Num(d, "delta") : null, f.Delta, at);
+            Same(Num(d, "trend"), f.Trend, at);
+            Assert.Equal((Flag(d, "tc_on"), Flag(d, "abs_on"), Flag(d, "outlap")), (f.TcActive, f.AbsActive, f.OutLap));
+            SameFuel(d, f.Fuel, at);
+        }
+    }
+
+    [Fact]
+    public void RundenDeltaUndVerbrauch()
+    {
+        var laps = new LapTracker();
+        var fuel = new FuelTracker();
+        int deltas = 0, crossings = 0;
+        foreach (JsonElement r in Load("fahrt.jsonl"))
+        {
+            double? p = Num(r, "p"), st = Num(r, "st"), liters = Num(r, "fuel");
+            string at = "st=" + st;
+            bool? crossed = laps.Update(p, st, Flag(r, "pit"));
+            fuel.Update(crossed, liters, st);
+            (double? delta, double trend) = laps.Delta(st!.Value, Num(r, "official"));
+
+            JsonElement c = r.GetProperty("crossed");
+            Assert.Equal(c.ValueKind == JsonValueKind.Null ? null : c.GetBoolean(), crossed);
+            Assert.Equal(Flag(r, "outlap"), laps.OutLap);
+            Same(Num(r, "best"), laps.Best, at + " Bestzeit");
+            Same(Num(r, "start"), laps.LapStart, at + " Rundenbeginn");
+            Same(Num(r, "delta"), delta, at + " Delta");
+            Same(Num(r, "trend"), trend, at + " Trend");
+            SameFuel(r.GetProperty("info"), fuel.Info(liters, p, Num(r, "done"), r.GetProperty("laps").GetString(), Num(r, "remain"), laps.Best), at);
+            if (delta is not null) deltas++;
+            if (crossed == true) crossings++;
+        }
+        Assert.True(deltas > 1000 && crossings > 4, $"Testfahrt zu kurz: {deltas} Deltas, {crossings} volle Runden");
+    }
+
+    private static string[] Texts(JsonElement row, string key) =>
+        [.. row.GetProperty(key).EnumerateArray().Select(t => t[0].GetString() + "|" + t[1].GetString())];
+
+    [Fact]
+    public void TexteUndFarbenDerAnzeigen()
+    {
+        foreach (JsonElement r in Load("anzeigen.jsonl"))
+        {
+            string state = r.GetProperty("state").GetString()!;
+            JsonElement fd = r.GetProperty("fuel");
+            var frame = new CarFrame
+            {
+                Pit = state is "pit" or "limiter", Limiter = state == "limiter", OutLap = state == "outlap",
+                Delta = state == "ok" ? Num(r, "delta") : null, Trend = Num(r, "trend")!.Value, Best = Num(r, "best"), LapTime = Num(r, "cur"),
+                Fuel = new()
+                {
+                    Liters = Num(fd, "fuel"), Current = Num(fd, "f_cur"), Average = Num(fd, "f_avg"), Last = Num(fd, "f_last"),
+                    Progress = Num(fd, "lap_prog")!.Value, RaceLaps = (int?)Num(fd, "race_laps"), Estimated = Flag(fd, "race_est"),
+                },
+            };
+
+            DeltaView d = DeltaView.From(frame);
+            var texts = new List<string> { d.Main + "|" + d.MainColor };
+            if (d.Arrow != 0) texts.Add(d.Arrow < 0 ? "▼|#b6f5c8" : "▲|#ffc9c9");
+            texts.Add(d.Sub + "|" + d.SubColor);
+            Assert.Equal(Texts(r, "d_text"), texts);
+            Assert.Equal((r.GetProperty("d_fill")[0].GetString(), r.GetProperty("d_fill")[1].GetString()), (d.Fill.ToString(), d.Border));
+
+            FuelView f = FuelView.From(frame.Fuel);
+            string[] ft = Texts(r, "f_text");
+            Assert.Equal(f.Tank + "|#ffffff", ft[1]);
+            Assert.Equal(f.Laps + "|#ffffff", ft[3]);
+            int i = 6;
+            foreach (FuelRow row in new[] { f.Current, f.Average, f.Last })
+            {
+                Assert.Equal(row.PerLap + "|#ffffff", ft[i + 1]);
+                Assert.Equal(row.LapsLeft + "|#ffffff", ft[i + 2]);
+                i += 3;
+            }
+            Assert.Equal(f.Box + "|" + f.BoxColor, ft[^1]);
+
+            LapTimesView l = LapTimesView.From(frame);
+            string[] lt = Texts(r, "l_text");
+            Assert.Equal([lt[3], lt[6], lt[9]], new[] { l.Current + "|#ffffff", l.Best + "|#c9d1d9", l.Predicted + "|" + l.PredictedColor });
+        }
+    }
+}

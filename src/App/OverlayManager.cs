@@ -1,4 +1,3 @@
-using System.Windows.Media;
 using System.Windows.Threading;
 using IRacingOverlay.Core;
 using IRacingOverlay.Sdk;
@@ -8,32 +7,40 @@ namespace IRacingOverlay.App;
 /// <summary>Besitzt alle Overlay-Fenster: Sichtbarkeit, Einstellungen, Bearbeiten-Modus und Zeichentakt.</summary>
 public sealed class OverlayManager
 {
-    private const double MaxFps = 60;
-
-    private readonly ICarSource? _source;
+    private readonly ICarSource _source;
     private readonly DemoSource _example = new();
     private readonly Dictionary<string, OverlayWindow> _windows = [];
     private readonly DispatcherTimer _check = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly AppSettings _settings;
     private bool _editing, _drawing;
-    private TimeSpan _next;
 
     /// <summary>Position wurde mit der Maus geändert oder zurückgeholt.</summary>
     public event Action? PositionChanged;
 
-    /// <param name="source">null, solange es keine Datenquelle gibt</param>
-    public OverlayManager(ICarSource? source, AppSettings settings)
+    /// <summary>Viermal pro Sekunde: Besteht eine Verbindung?</summary>
+    public event Action<bool>? Checked;
+
+    public OverlayManager(ICarSource source, AppSettings settings)
     {
         _source = source;
         _settings = settings;
-        Add("gear", new GearPanel(1));
+        foreach ((string id, Func<OverlayPanel> create) in Panels) Add(id, create());
         _check.Tick += (_, _) => UpdateVisibility();
     }
 
     /// <summary>Anzeigen, die es schon gibt.</summary>
-    public static bool IsBuilt(string id) => id == "gear";
+    private static readonly Dictionary<string, Func<OverlayPanel>> Panels = new()
+    {
+        ["delta"] = () => new DeltaPanel(),
+        ["gear"] = () => new GearPanel(),
+        ["fuel"] = () => new FuelPanel(),
+        ["input"] = () => new InputPanel(),
+        ["laps"] = () => new LapTimesPanel(),
+    };
 
-    public bool Connected => _source?.Read() is not null;
+    public static bool IsBuilt(string id) => Panels.ContainsKey(id);
+
+    public static OverlayPanel CreatePanel(string id) => Panels[id]();
 
     public void Start()
     {
@@ -63,6 +70,7 @@ public sealed class OverlayManager
     /// <summary>Größe, Deckkraft und An/Aus einer Anzeige übernehmen.</summary>
     public void Apply(string id)
     {
+        _source.DeltaRef = _example.DeltaRef = _settings.Options.DeltaRef;
         if (!_windows.TryGetValue(id, out OverlayWindow? w)) return;
         w.Panel.Scale = _settings.Layout[id].Scale / 100.0;
         w.Panel.Opacity = _settings.Active.Overlays[id].Opacity / 100.0;
@@ -93,7 +101,9 @@ public sealed class OverlayManager
 
     private void UpdateVisibility()
     {
-        bool onTrack = _source?.Read() is { OnTrack: true };
+        CarFrame? now = _source.Read();
+        Checked?.Invoke(now is not null);
+        bool onTrack = now is { OnTrack: true };
         bool any = false;
         foreach ((string id, OverlayWindow w) in _windows)
         {
@@ -110,16 +120,13 @@ public sealed class OverlayManager
     {
         if (_drawing == on) return;
         _drawing = on;
-        if (on) CompositionTarget.Rendering += Draw; else CompositionTarget.Rendering -= Draw;
+        if (on) FrameClock.Start(Draw); else FrameClock.Stop();
     }
 
-    private void Draw(object? sender, EventArgs e)
+    private void Draw()
     {
-        TimeSpan now = ((RenderingEventArgs)e).RenderingTime;
-        if (now < _next - TimeSpan.FromSeconds(0.25 / MaxFps)) return;
-        _next = now + TimeSpan.FromSeconds(1 / MaxFps);
         // Beim Bearbeiten Beispieldaten, wenn gerade keine echten da sind.
-        CarFrame? frame = _source?.Read() is { OnTrack: true } live ? live : _editing ? _example.Read() : null;
+        CarFrame? frame = _source.Read() is { OnTrack: true } live ? live : _editing ? _example.Read() : null;
         if (frame is null) return;
         foreach (OverlayWindow w in _windows.Values)
             if (w.IsVisible) w.Panel.Update(frame);
