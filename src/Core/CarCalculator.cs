@@ -78,6 +78,8 @@ public sealed class CarCalculator(string? referenceFolder)
             Limiter = ((int)(t.Get("EngineWarnings") ?? 0) & LimiterBit) != 0,
             OutLap = _laps.OutLap,
             Delta = Smooth(delta, now),
+            RawDelta = delta,
+            SessionTime = st,
             Trend = trend,
             DeltaRef = reference,
             Best = best,

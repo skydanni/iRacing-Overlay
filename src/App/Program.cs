@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using IRacingOverlay.Core;
@@ -9,6 +10,8 @@ namespace IRacingOverlay.App;
 /// <summary>Startparameter:
 /// --demo                Demo-Daten statt iRacing
 /// --einstellungen DATEI andere Einstellungsdatei (zum Testen)
+/// --mitschreiben DATEI  jeden Messpunkt aus iRacing mitschreiben (für tests/testfahrt.py)
+/// --bestrunden ORDNER   anderer Ordner für Bestrunden (zum Testen)
 /// Prüfhilfen, die sich sofort wieder beenden:
 /// --bild ORDNER         Bilder aller fertigen Anzeigen
 /// --bild-config DATEI   Bild des Config-Fensters, mit --optionen aufgeklappt
@@ -36,13 +39,19 @@ public static class Program
             DevTools.LogLive(duration, log);
             return;
         }
-        Run(app, args.Contains("--demo"), new SettingsStore(After(args, "--einstellungen") ?? SettingsStore.DefaultPath));
+        using StreamWriter? recording = After(args, "--mitschreiben") is { } record ? new StreamWriter(record) : null;
+        // "using" schließt in umgekehrter Reihenfolge: erst die Quelle mit ihrem Thread, dann die Datei.
+        using ICarSource source = args.Contains("--demo")
+            ? new DemoSource()
+            : new IRacingSource(After(args, "--bestrunden") ?? IRacingSource.ReferenceFolder,
+                recording is null ? null : f => DevTools.Record(recording, f));
+        Run(app, source, new SettingsStore(After(args, "--einstellungen") ?? SettingsStore.DefaultPath));
     }
 
-    private static void Run(Application app, bool demo, SettingsStore store)
+    private static void Run(Application app, ICarSource source, SettingsStore store)
     {
+        bool demo = source is DemoSource;
         AppSettings settings = store.Load();
-        using ICarSource source = demo ? new DemoSource() : new IRacingSource(IRacingSource.ReferenceFolder);
         var overlays = new OverlayManager(source, settings);
 
         // Beim Ziehen eines Reglers nicht bei jedem Zwischenwert auf die Platte schreiben.

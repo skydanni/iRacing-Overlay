@@ -20,6 +20,9 @@ public sealed record CarFrame
     public bool OutLap { get; init; }
     /// <summary>Sekunden zur Vergleichsrunde, null = noch kein Vergleich möglich</summary>
     public double? Delta { get; init; }
+    /// <summary>Delta ohne Glättung, nur zum Vergleichen</summary>
+    public double? RawDelta { get; init; }
+    public double? SessionTime { get; init; }
     /// <summary>Änderung des Deltas je Sekunde</summary>
     public double Trend { get; init; }
     public string DeltaRef { get; init; } = "own";

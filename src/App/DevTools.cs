@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -38,6 +39,25 @@ internal static class DevTools
             writer.WriteLine(source.Read()?.ToString() ?? "keine Verbindung");
         }
     }
+
+    /// <summary>Messpunkt als eine Zeile, Namen wie im Python-Skript.</summary>
+    public static void Record(TextWriter writer, CarFrame f)
+    {
+        if (f.SessionTime is null) return;
+        try
+        {
+            writer.WriteLine(JsonSerializer.Serialize(new
+            {
+                st = f.SessionTime, on_track = f.OnTrack, @ref = f.DeltaRef,
+                gear = f.Gear, kmh = f.Kmh, rpm = f.Rpm, shift_rpm = f.ShiftRpm, tc = f.Tc, abs_ = f.Abs, abs_on = f.AbsActive, tc_on = f.TcActive,
+                thr = f.Throttle, brk = f.Brake, steer = f.Steering, pit = f.Pit, limiter = f.Limiter, outlap = f.OutLap,
+                delta = f.RawDelta, best = f.Best, lap_cur = f.LapTime, fuel = f.Fuel.Liters, f_cur = f.Fuel.Current, f_avg = f.Fuel.Average,
+                f_last = f.Fuel.Last, lap_prog = f.Fuel.Progress, race_laps = f.Fuel.RaceLaps, race_est = f.Fuel.Estimated,
+            }));
+        }
+        catch (IOException) { }     // Platte voll: Mitschrift fehlt, das Overlay läuft weiter
+    }
+
     /// <summary>Config-Fenster als PNG, ohne es zu öffnen.</summary>
     public static void SaveConfigPicture(string file, bool expanded)
     {

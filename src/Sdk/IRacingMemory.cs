@@ -114,7 +114,9 @@ public sealed class IRacingMemory(string mapName = IRacingMemory.MapName) : ITel
             v.ReadArray(offset, text, 0, length);
             if (v.ReadInt32(InfoUpdate) != layout.Item3) return;    // gerade in Änderung, nächstes Mal
             int end = Array.IndexOf(text, (byte)0);
-            Session = SessionNode.Parse(Encoding.Latin1.GetString(text, 0, end < 0 ? length : end));
+            // Neuere iRacing-Versionen melden UTF-8 gleich am Anfang
+            bool utf8 = text.AsSpan(0, Math.Min(length, 64)).IndexOf("Encoding: UTF8"u8) >= 0;
+            Session = SessionNode.Parse((utf8 ? Encoding.UTF8 : Encoding.Latin1).GetString(text, 0, end < 0 ? length : end));
         }
 
         _vars.Clear();
