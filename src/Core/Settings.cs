@@ -59,6 +59,8 @@ public sealed class OverlayOptions
     public bool MapFlip { get; set; }
     /// <summary>Zeitverlust Boxenstopp in Sekunden, 0 = automatisch</summary>
     public int PitLoss { get; set; }
+    /// <summary>Wie deutlich "Gang &amp; Tempo" einen ABS-Eingriff zeigt, Prozent. 0 = so dezent wie die Vorlage</summary>
+    public int AbsStrength { get; set; } = 70;
 }
 
 public sealed class Profile
@@ -106,6 +108,7 @@ public sealed class AppSettings
         }
         if (Options.DeltaRef is not ("own" or "optimal" or "session")) Options.DeltaRef = "own";
         if (Options.MapRotation is not (0 or 90 or 180 or 270)) Options.MapRotation = 0;
+        Options.AbsStrength = Math.Clamp(Options.AbsStrength, 0, 100);
         if (Options.PitLoss != 0) Options.PitLoss = Math.Clamp(Options.PitLoss, OverlayOptions.MinPitLoss, OverlayOptions.MaxPitLoss);
         return this;
     }

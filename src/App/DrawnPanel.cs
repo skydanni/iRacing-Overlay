@@ -19,7 +19,7 @@ public abstract class DrawnPanel : OverlayPanel
     private static readonly ConcurrentDictionary<(string, double), Pen> Pens = new();
 
     private readonly double _w, _h;
-    private double _scale = 1;
+    private double _scale = 1, _alpha = 1;
 
     protected DrawnPanel(double width, double height)
     {
@@ -38,8 +38,13 @@ public abstract class DrawnPanel : OverlayPanel
         }
     }
 
+    public sealed override double Alpha { set { _alpha = value; InvalidateVisual(); } }
+
     /// <summary>In Grundgröße zeichnen, die Vergrößerung ist schon eingestellt.</summary>
     protected abstract void Draw(DrawingContext dc);
+
+    /// <summary>Hervorhebung über der fertigen Anzeige, mit eigener Deckkraft</summary>
+    protected virtual void DrawAbove(DrawingContext dc, double alpha) { }
 
     /// <summary>Wie oft wirklich gezeichnet wurde (für die Leistungsmessung)</summary>
     public int DrawCount { get; private set; }
@@ -48,7 +53,10 @@ public abstract class DrawnPanel : OverlayPanel
     {
         DrawCount++;
         dc.PushTransform(new ScaleTransform(_scale, _scale));
+        dc.PushOpacity(_alpha);
         Draw(dc);
+        dc.Pop();
+        DrawAbove(dc, _alpha);
         dc.Pop();
     }
 

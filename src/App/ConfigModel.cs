@@ -26,7 +26,8 @@ public sealed class OverlayRow(OverlayInfo info, AppSettings settings, Action<st
     public string Hint => OverlayManager.IsBuilt(info.Id) ? "" : "folgt";
     public bool IsDelta => info.Id == "delta";
     public bool IsTrack => info.Id == "track";
-    public bool HasOptions => IsDelta || IsTrack;
+    public bool IsGear => info.Id == "gear";
+    public bool HasOptions => IsDelta || IsTrack || IsGear;
 
     public bool On { get => _s.On; set { _s.On = value; Changed(); } }
     public int Scale { get => _layout.Scale; set { _layout.Scale = value; Changed(); } }
@@ -34,6 +35,7 @@ public sealed class OverlayRow(OverlayInfo info, AppSettings settings, Action<st
     public bool Expanded { get => _expanded; set { _expanded = value; Notify(); } }
 
     public string DeltaRef { get => _options.DeltaRef; set { _options.DeltaRef = value; Changed(); } }
+    public int AbsStrength { get => _options.AbsStrength; set { _options.AbsStrength = value; Changed(); } }
     public int MapRotation { get => _options.MapRotation; set { _options.MapRotation = value; Changed(); } }
     public bool MapFlip { get => _options.MapFlip; set { _options.MapFlip = value; Changed(); } }
 

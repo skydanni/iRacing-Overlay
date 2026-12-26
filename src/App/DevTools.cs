@@ -73,7 +73,7 @@ internal static class DevTools
         var root = (FrameworkElement)window.Content;
         window.Content = null;
         root.DataContext = model;
-        SavePng(root, 1080, expanded ? 1060 : 800, 2, file);
+        SavePng(root, 1080, expanded ? 1110 : 800, 2, file);
     }
 
     private static void SavePng(FrameworkElement element, double width, double height, double zoom, string file)
@@ -98,7 +98,7 @@ internal static class DevTools
         var panels = new List<InputPanel>();
         for (int i = 0; i < count; i++)
         {
-            var panel = new InputPanel { Opacity = 0.5 };
+            var panel = new InputPanel { Alpha = 0.5 };
             panels.Add(panel);
             var w = new OverlayWindow("Messung", panel);
             w.Show();

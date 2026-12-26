@@ -13,6 +13,8 @@ public abstract class OverlayPanel : FrameworkElement
 {
     /// <summary>1 = Grundgröße</summary>
     public abstract double Scale { set; }
+    /// <summary>Deckkraft 0 bis 1. Nicht Opacity: Hervorhebungen dürfen deckender sein als der Rest.</summary>
+    public abstract double Alpha { set; }
     public abstract void Update(CarFrame frame);
 }
 

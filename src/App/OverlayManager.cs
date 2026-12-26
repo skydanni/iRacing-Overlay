@@ -73,7 +73,8 @@ public sealed class OverlayManager
         _source.DeltaRef = _example.DeltaRef = _settings.Options.DeltaRef;
         if (!_windows.TryGetValue(id, out OverlayWindow? w)) return;
         w.Panel.Scale = _settings.Layout[id].Scale / 100.0;
-        w.Panel.Opacity = _settings.Active.Overlays[id].Opacity / 100.0;
+        if (w.Panel is GearPanel gear) gear.AbsStrength = _settings.Options.AbsStrength / 100.0;
+        w.Panel.Alpha = _settings.Active.Overlays[id].Opacity / 100.0;
         UpdateVisibility();
     }
 

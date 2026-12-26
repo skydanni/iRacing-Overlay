@@ -103,6 +103,13 @@
                         <RadioButton Style="{StaticResource Choice}" Content="Optimale Runde" IsChecked="{Binding DeltaRef, Converter={StaticResource Is}, ConverterParameter=optimal}"/>
                         <RadioButton Style="{StaticResource Choice}" Content="Session-Best aller Fahrer" IsChecked="{Binding DeltaRef, Converter={StaticResource Is}, ConverterParameter=session}"/>
                       </DockPanel>
+                      <DockPanel Margin="0,5" LastChildFill="False" Visibility="{Binding IsGear, Converter={StaticResource Show}}">
+                        <TextBlock Text="ABS-Eingriff anzeigen" Width="178" VerticalAlignment="Center"/>
+                        <TextBlock Text="dezent" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <Slider Minimum="0" Maximum="100" Value="{Binding AbsStrength}" AutomationProperties.Name="ABS-Eingriff"/>
+                        <TextBlock Text="kräftig" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="10,0,18,0"/>
+                        <TextBlock Text="{Binding AbsStrength, StringFormat={}{0} %}" VerticalAlignment="Center" Margin="0,0,0,2"/>
+                      </DockPanel>
                       <StackPanel Visibility="{Binding IsTrack, Converter={StaticResource Show}}">
                         <DockPanel Margin="0,5" LastChildFill="False">
                           <TextBlock Text="Drehen" Width="178" VerticalAlignment="Center"/>
