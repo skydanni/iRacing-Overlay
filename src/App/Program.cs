@@ -36,7 +36,7 @@ public static class Program
     {
         AppSettings settings = store.Load();
         // Die Verbindung zu iRacing kommt in Schritt 3, bis dahin gibt es nur die Demo-Quelle.
-        var overlays = new OverlayManager(demo ? new DemoSource() : null, settings.Active);
+        var overlays = new OverlayManager(demo ? new DemoSource() : null, settings);
 
         // Beim Ziehen eines Reglers nicht bei jedem Zwischenwert auf die Platte schreiben.
         var save = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
@@ -45,7 +45,7 @@ public static class Program
 
         var model = new ConfigModel(settings,
             id => { overlays.Apply(id); SaveSoon(); },
-            () => { overlays.ApplyProfile(settings.Active); SaveSoon(); })
+            () => { overlays.ApplyProfile(); SaveSoon(); })
         {
             Connected = demo,
             Status = demo ? "Demo-Modus" : "Warte auf iRacing",

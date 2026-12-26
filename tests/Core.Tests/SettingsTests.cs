@@ -19,7 +19,7 @@ public sealed class SettingsTests : IDisposable
         foreach ((string id, OverlaySettings o) in s.Active.Overlays)
         {
             Assert.True(o.On);
-            Assert.Equal(100, o.Scale);
+            Assert.Equal(100, s.Layout[id].Scale);
             Assert.Equal(id is "delta" or "gear" or "radar" ? 35 : 50, o.Opacity);
         }
     }
@@ -30,15 +30,16 @@ public sealed class SettingsTests : IDisposable
         var store = new SettingsStore(FilePath);
         AppSettings s = store.Load();
         s.ActiveProfile = "Rennen";
-        s.Active.Overlays["gear"] = new() { On = false, X = -300, Y = 77, Scale = 125, Opacity = 80 };
-        s.Active.MapRotation = 270;
-        s.Active.PitLoss = 25;
+        s.Active.Overlays["gear"] = new() { On = false, Opacity = 80 };
+        s.Layout["gear"] = new() { X = -300, Y = 77, Scale = 125 };
+        s.Options.MapRotation = 270;
+        s.Options.PitLoss = 25;
         Assert.True(store.Save(s));
 
         AppSettings r = store.Load();
         OverlaySettings g = r.Active.Overlays["gear"];
         Assert.Equal(("Rennen", false, -300, 77, 125, 80, 270, 25),
-            (r.ActiveProfile, g.On, g.X, g.Y, g.Scale, g.Opacity, r.Active.MapRotation, r.Active.PitLoss));
+            (r.ActiveProfile, g.On, r.Layout["gear"].X, r.Layout["gear"].Y, r.Layout["gear"].Scale, g.Opacity, r.Options.MapRotation, r.Options.PitLoss));
         Assert.True(r.Profiles[0].Overlays["gear"].On);     // andere Profile bleiben unberührt
     }
 
@@ -56,14 +57,34 @@ public sealed class SettingsTests : IDisposable
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
         File.WriteAllText(FilePath, """
-            {"ActiveProfile":"weg","Profiles":[null,{"Name":"A","MapRotation":45,"DeltaRef":null,"PitLoss":999,
-            "Overlays":{"gear":{"Scale":9000,"Opacity":0},"delta":null}},{"Name":"B","Overlays":null}]}
+            {"Version":2,"ActiveProfile":"weg","Options":{"MapRotation":45,"DeltaRef":null,"PitLoss":999},
+            "Layout":{"gear":{"Scale":9000},"delta":null},
+            "Profiles":[null,{"Name":"A","Overlays":{"gear":{"Opacity":0},"delta":null}},{"Name":"B","Overlays":null}]}
             """);
         AppSettings s = new SettingsStore(FilePath).Load();
         Assert.Equal("A", s.ActiveProfile);
-        Assert.Equal((200, 10), (s.Active.Overlays["gear"].Scale, s.Active.Overlays["gear"].Opacity));
-        Assert.Equal(("own", 0, 90), (s.Active.DeltaRef, s.Active.MapRotation, s.Active.PitLoss));
+        Assert.Equal((200, 10), (s.Layout["gear"].Scale, s.Active.Overlays["gear"].Opacity));
+        Assert.Equal(("own", 0, 90), (s.Options.DeltaRef, s.Options.MapRotation, s.Options.PitLoss));
         Assert.All(s.Profiles, p => Assert.Equal(15, p.Overlays.Count));
+        Assert.Equal(15, s.Layout.Count);
+    }
+
+    /// <summary>So sah eine Datei aus Schritt 2 aus: Position je Profil, verschoben nur im Training.</summary>
+    [Fact]
+    public void AlteDateiBehaeltDieVerschobenePosition()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, """
+            {"Version":1,"ActiveProfile":"Quali","Profiles":[
+            {"Name":"Training","MapRotation":90,"Overlays":{"gear":{"On":true,"X":808,"Y":614,"Scale":100,"Opacity":35}}},
+            {"Name":"Quali","Overlays":{"gear":{"On":false,"X":860,"Y":230,"Scale":100,"Opacity":70}}}]}
+            """);
+        var store = new SettingsStore(FilePath);
+        store.Save(store.Load());
+        AppSettings s = store.Load();
+        Assert.Equal((808, 614, 90), (s.Layout["gear"].X, s.Layout["gear"].Y, s.Options.MapRotation));
+        Assert.Equal(("Quali", false, 70), (s.ActiveProfile, s.Active.Overlays["gear"].On, s.Active.Overlays["gear"].Opacity));
+        Assert.True(s.Profiles[0].Overlays["gear"].On);
     }
 }
 

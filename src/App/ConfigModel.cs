@@ -13,11 +13,13 @@ public abstract class Observable : INotifyPropertyChanged
     protected void Notify([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new(name));
 }
 
-/// <summary>Eine Zeile der Seite "Overlays". Schreibt direkt in das aktive Profil.</summary>
-public sealed class OverlayRow(OverlayInfo info, Profile profile, Action<string> changed) : Observable
+/// <summary>Eine Zeile der Seite "Overlays". An/Aus und Deckkraft gehören zum aktiven Profil, der Rest gilt für alle.</summary>
+public sealed class OverlayRow(OverlayInfo info, AppSettings settings, Action<string> changed) : Observable
 {
     private const int DefaultPitLoss = 25;
-    private readonly OverlaySettings _s = profile.Overlays[info.Id];
+    private readonly OverlaySettings _s = settings.Active.Overlays[info.Id];
+    private readonly OverlayLayout _layout = settings.Layout[info.Id];
+    private readonly OverlayOptions _options = settings.Options;
     private bool _expanded;
 
     public string Name => info.Name;
@@ -27,21 +29,21 @@ public sealed class OverlayRow(OverlayInfo info, Profile profile, Action<string>
     public bool HasOptions => IsDelta || IsTrack;
 
     public bool On { get => _s.On; set { _s.On = value; Changed(); } }
-    public int Scale { get => _s.Scale; set { _s.Scale = value; Changed(); } }
+    public int Scale { get => _layout.Scale; set { _layout.Scale = value; Changed(); } }
     public int Opacity { get => _s.Opacity; set { _s.Opacity = value; Changed(); } }
     public bool Expanded { get => _expanded; set { _expanded = value; Notify(); } }
 
-    public string DeltaRef { get => profile.DeltaRef; set { profile.DeltaRef = value; Changed(); } }
-    public int MapRotation { get => profile.MapRotation; set { profile.MapRotation = value; Changed(); } }
-    public bool MapFlip { get => profile.MapFlip; set { profile.MapFlip = value; Changed(); } }
+    public string DeltaRef { get => _options.DeltaRef; set { _options.DeltaRef = value; Changed(); } }
+    public int MapRotation { get => _options.MapRotation; set { _options.MapRotation = value; Changed(); } }
+    public bool MapFlip { get => _options.MapFlip; set { _options.MapFlip = value; Changed(); } }
 
     public bool PitFixed
     {
-        get => profile.PitLoss > 0;
+        get => _options.PitLoss > 0;
         set
         {
             if (value == PitFixed) return;
-            profile.PitLoss = value ? DefaultPitLoss : 0;
+            _options.PitLoss = value ? DefaultPitLoss : 0;
             Changed();
             Notify(nameof(PitSeconds));
         }
@@ -49,8 +51,8 @@ public sealed class OverlayRow(OverlayInfo info, Profile profile, Action<string>
 
     public int PitSeconds
     {
-        get => PitFixed ? profile.PitLoss : DefaultPitLoss;
-        set { if (PitFixed) { profile.PitLoss = value; Changed(); } }
+        get => PitFixed ? _options.PitLoss : DefaultPitLoss;
+        set { if (PitFixed) { _options.PitLoss = value; Changed(); } }
     }
 
     private void Changed([CallerMemberName] string? name = null)
@@ -102,7 +104,7 @@ public sealed class ConfigModel : Observable
     public bool Connected { get => _connected; set { if (_connected != value) { _connected = value; Notify(); } } }
 
     private List<OverlayRow> BuildRows() =>
-        [.. OverlayInfo.All.Select(i => new OverlayRow(i, _settings.Active, _overlayChanged))];
+        [.. OverlayInfo.All.Select(i => new OverlayRow(i, _settings, _overlayChanged))];
 }
 
 /// <summary>Verbindet eine Gruppe von Auswahlknöpfen mit einem einzelnen Wert.</summary>

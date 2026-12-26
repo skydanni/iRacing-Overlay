@@ -66,7 +66,7 @@
           <TextBlock Text="An"/><TextBlock Grid.Column="1" Text="Anzeige"/><TextBlock Grid.Column="2" Text="Größe"/><TextBlock Grid.Column="3" Text="Deckkraft"/>
         </Grid>
         <TextBlock DockPanel.Dock="Bottom" Foreground="{StaticResource Muted}" FontSize="12" Margin="8,8,18,12" TextWrapping="Wrap"
-                   Text="„folgt“: Diese Anzeige wird noch gebaut. Was du hier einstellst, ist schon gespeichert."/>
+                   Text="An/Aus und Deckkraft gelten nur für das gewählte Profil. Position, Größe und Optionen gelten für alle Profile. „folgt“: Diese Anzeige wird noch gebaut."/>
         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
           <ItemsControl ItemsSource="{Binding Rows}" Margin="0,0,18,0" Focusable="False">
             <ItemsControl.ItemTemplate>

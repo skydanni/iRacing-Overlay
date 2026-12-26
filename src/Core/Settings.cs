@@ -25,26 +25,33 @@ public sealed record OverlayInfo(string Id, string Name, int X, int Y, int Opaci
     ];
 }
 
+/// <summary>Was jedes Profil für sich festlegt: An/Aus und Deckkraft.</summary>
 public sealed class OverlaySettings
 {
-    public const int MinScale = 50, MaxScale = 200, MinOpacity = 10, MaxOpacity = 100;
+    public const int MinOpacity = 10, MaxOpacity = 100;
 
     public bool On { get; set; } = true;
+    /// <summary>Prozent</summary>
+    public int Opacity { get; set; } = 50;
+}
+
+/// <summary>Position und Größe gelten für alle Profile gemeinsam.</summary>
+public sealed class OverlayLayout
+{
+    public const int MinScale = 50, MaxScale = 200;
+
     /// <summary>Linke obere Ecke der Anzeige in Bildschirmpixeln.</summary>
     public int X { get; set; }
     public int Y { get; set; }
     /// <summary>Prozent</summary>
     public int Scale { get; set; } = 100;
-    /// <summary>Prozent</summary>
-    public int Opacity { get; set; } = 50;
 }
 
-public sealed class Profile
+/// <summary>Optionen einzelner Anzeigen, ebenfalls für alle Profile gemeinsam.</summary>
+public sealed class OverlayOptions
 {
     public const int MinPitLoss = 5, MaxPitLoss = 90;
 
-    public string Name { get; set; } = "";
-    public Dictionary<string, OverlaySettings> Overlays { get; set; } = [];
     /// <summary>own, optimal oder session</summary>
     public string DeltaRef { get; set; } = "own";
     /// <summary>0, 90, 180 oder 270 Grad</summary>
@@ -54,10 +61,20 @@ public sealed class Profile
     public int PitLoss { get; set; }
 }
 
+public sealed class Profile
+{
+    public string Name { get; set; } = "";
+    public Dictionary<string, OverlaySettings> Overlays { get; set; } = [];
+}
+
 public sealed class AppSettings
 {
-    public int Version { get; set; } = 1;
+    public const int CurrentVersion = 2;
+
+    public int Version { get; set; } = CurrentVersion;
     public string ActiveProfile { get; set; } = "";
+    public Dictionary<string, OverlayLayout> Layout { get; set; } = [];
+    public OverlayOptions Options { get; set; } = new();
     public List<Profile> Profiles { get; set; } = [];
 
     public Profile Active => Profiles.First(p => p.Name == ActiveProfile);
@@ -65,30 +82,68 @@ public sealed class AppSettings
     /// <summary>Fehlendes ergänzen und Unmögliches begrenzen, damit eine beschädigte Datei nie stört.</summary>
     public AppSettings Normalize()
     {
+        Version = CurrentVersion;
+        Layout ??= [];
+        Options ??= new();
         Profiles = (Profiles ?? []).Where(p => p is not null && !string.IsNullOrWhiteSpace(p.Name))
             .DistinctBy(p => p.Name).ToList();
         if (Profiles.Count == 0)
             Profiles = [new() { Name = "Training" }, new() { Name = "Quali" }, new() { Name = "Rennen" }];
         if (Profiles.All(p => p.Name != ActiveProfile)) ActiveProfile = Profiles[0].Name;
 
-        foreach (Profile p in Profiles)
+        foreach (OverlayInfo info in OverlayInfo.All)
         {
-            p.Overlays ??= [];
-            foreach (OverlayInfo info in OverlayInfo.All)
+            if (!Layout.TryGetValue(info.Id, out OverlayLayout? l) || l is null)
+                Layout[info.Id] = l = new() { X = info.X, Y = info.Y };
+            l.Scale = Math.Clamp(l.Scale, OverlayLayout.MinScale, OverlayLayout.MaxScale);
+            foreach (Profile p in Profiles)
             {
+                p.Overlays ??= [];
                 if (!p.Overlays.TryGetValue(info.Id, out OverlaySettings? o) || o is null)
-                    p.Overlays[info.Id] = o = new() { X = info.X, Y = info.Y, Opacity = info.Opacity };
-                o.Scale = Math.Clamp(o.Scale, OverlaySettings.MinScale, OverlaySettings.MaxScale);
+                    p.Overlays[info.Id] = o = new() { Opacity = info.Opacity };
                 o.Opacity = Math.Clamp(o.Opacity, OverlaySettings.MinOpacity, OverlaySettings.MaxOpacity);
             }
-            if (p.DeltaRef is not ("own" or "optimal" or "session")) p.DeltaRef = "own";
-            if (p.MapRotation is not (0 or 90 or 180 or 270)) p.MapRotation = 0;
-            if (p.PitLoss != 0) p.PitLoss = Math.Clamp(p.PitLoss, Profile.MinPitLoss, Profile.MaxPitLoss);
         }
+        if (Options.DeltaRef is not ("own" or "optimal" or "session")) Options.DeltaRef = "own";
+        if (Options.MapRotation is not (0 or 90 or 180 or 270)) Options.MapRotation = 0;
+        if (Options.PitLoss != 0) Options.PitLoss = Math.Clamp(Options.PitLoss, OverlayOptions.MinPitLoss, OverlayOptions.MaxPitLoss);
         return this;
     }
-}
 
+    /// <summary>Dateien der Version 1 hatten Position, Größe und Optionen je Profil. Übernommen wird das aktive
+    /// Profil; steht dort noch die Grundeinstellung, das erste Profil, in dem der Nutzer etwas geändert hat.</summary>
+    internal static AppSettings Read(string json, JsonSerializerOptions options)
+    {
+        AppSettings s = JsonSerializer.Deserialize<AppSettings>(json, options) ?? new();
+        if (s.Version >= CurrentVersion) return s.Normalize();
+
+        List<OldProfile> old = JsonSerializer.Deserialize<OldSettings>(json, options)?.Profiles ?? [];
+        old = [.. old.Where(p => p is not null).OrderByDescending(p => p.Name == s.ActiveProfile)];
+        foreach (OverlayInfo info in OverlayInfo.All)
+        {
+            List<OverlayLayout> all = [.. old.Select(p => p.Overlays?.GetValueOrDefault(info.Id)).OfType<OverlayLayout>()];
+            if ((all.Find(l => (l.X, l.Y, l.Scale) != (info.X, info.Y, 100)) ?? all.FirstOrDefault()) is { } best)
+                s.Layout[info.Id] = best;
+        }
+        var fresh = new OverlayOptions();
+        s.Options = old.Find(p => (p.DeltaRef, p.MapRotation, p.MapFlip, p.PitLoss)
+            != (fresh.DeltaRef, fresh.MapRotation, fresh.MapFlip, fresh.PitLoss)) is { } o
+            ? new() { DeltaRef = o.DeltaRef, MapRotation = o.MapRotation, MapFlip = o.MapFlip, PitLoss = o.PitLoss } : fresh;
+        return s.Normalize();
+    }
+
+    private sealed class OldSettings { public List<OldProfile>? Profiles { get; set; } }
+
+    private sealed class OldProfile
+    {
+        public string Name { get; set; } = "";
+        public Dictionary<string, OverlayLayout>? Overlays { get; set; }
+        public string DeltaRef { get; set; } = "own";
+        public int MapRotation { get; set; }
+        public bool MapFlip { get; set; }
+        public int PitLoss { get; set; }
+    }
+}
 /// <summary>Liest und schreibt die Einstellungen als JSON-Datei.</summary>
 public sealed class SettingsStore(string path)
 {
@@ -101,8 +156,7 @@ public sealed class SettingsStore(string path)
     {
         try
         {
-            if (File.Exists(path) && JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Json) is { } s)
-                return s.Normalize();
+            if (File.Exists(path)) return AppSettings.Read(File.ReadAllText(path), Json);
         }
         catch (JsonException)
         {
