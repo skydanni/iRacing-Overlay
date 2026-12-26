@@ -137,21 +137,27 @@ public sealed class OverlayWindow : Window
     {
         if (!_editing) return;
         PixelRect w = Native.Bounds(_hwnd);
-        (int cx, int cy) = Native.Cursor();
+        (int cx, int cy) = Native.MessageCursor();
         _grab = (cx - w.X, cy - w.Y);
         CaptureMouse();
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        if (!IsMouseCaptured) return;
-        (int cx, int cy) = Native.Cursor();
-        Native.Move(_hwnd, cx - _grab.X, cy - _grab.Y);
+        if (IsMouseCaptured) FollowCursor();
     }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
-        if (IsMouseCaptured) ReleaseMouseCapture();
+        if (!IsMouseCaptured) return;
+        FollowCursor();     // bei schnellen Bewegungen fehlt sonst das letzte Stück
+        ReleaseMouseCapture();
+    }
+
+    private void FollowCursor()
+    {
+        (int cx, int cy) = Native.MessageCursor();
+        Native.Move(_hwnd, cx - _grab.X, cy - _grab.Y);
     }
 
     protected override void OnLostMouseCapture(MouseEventArgs e)

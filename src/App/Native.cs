@@ -23,10 +23,12 @@ internal static class Native
         return new(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
     }
 
-    public static (int X, int Y) Cursor()
+    /// <summary>Mausposition zum Zeitpunkt des gerade bearbeiteten Mausereignisses. Die aktuelle Position
+    /// wäre bei schnellen Bewegungen schon weiter.</summary>
+    public static (int X, int Y) MessageCursor()
     {
-        GetCursorPos(out Pt p);
-        return (p.X, p.Y);
+        uint p = GetMessagePos();
+        return ((short)(p & 0xFFFF), (short)(p >> 16));
     }
 
     public static void RoundCorners(nint hwnd)
@@ -48,14 +50,13 @@ internal static class Native
     }
 
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
-    [StructLayout(LayoutKind.Sequential)] private struct Pt { public int X, Y; }
     private delegate bool MonitorProc(nint monitor, nint dc, ref Rect rect, nint data);
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern nint GetWindowLongPtr(nint hwnd, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern nint SetWindowLongPtr(nint hwnd, int index, nint value);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int w, int h, uint flags);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hwnd, out Rect rect);
-    [DllImport("user32.dll")] private static extern bool GetCursorPos(out Pt point);
+    [DllImport("user32.dll")] private static extern uint GetMessagePos();
     [DllImport("user32.dll")] private static extern bool EnumDisplayMonitors(nint dc, nint clip, MonitorProc proc, nint data);
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
 }
