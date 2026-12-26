@@ -10,7 +10,7 @@ public abstract class Observable : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    protected void Notify([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new(name));
+    public void Notify([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new(name));
 }
 
 /// <summary>Eine Zeile der Seite "Overlays". An/Aus und Deckkraft gehören zum aktiven Profil, der Rest gilt für alle.</summary>
@@ -23,7 +23,6 @@ public sealed class OverlayRow(OverlayInfo info, AppSettings settings, Action<st
     private bool _expanded;
 
     public string Name => info.Name;
-    public string Hint => OverlayManager.IsBuilt(info.Id) ? "" : "folgt";
     public bool IsDelta => info.Id == "delta";
     public bool IsTrack => info.Id == "track";
     public bool IsGear => info.Id == "gear";
@@ -68,14 +67,19 @@ public sealed class ConfigModel : Observable
 {
     private readonly AppSettings _settings;
     private readonly Action<string> _overlayChanged;
-    private readonly Action _profileChanged;
+    private readonly Action _profileChanged, _settingChanged;
     private string _page = "Overlays", _status = "";
     private bool _connected;
 
-    public ConfigModel(AppSettings settings, Action<string> overlayChanged, Action profileChanged)
+    public ConfigModel(AppSettings settings, Action<string> overlayChanged, Action profileChanged, Action settingChanged)
     {
-        (_settings, _overlayChanged, _profileChanged) = (settings, overlayChanged, profileChanged);
+        (_settings, _overlayChanged, _profileChanged, _settingChanged) = (settings, overlayChanged, profileChanged, settingChanged);
         Rows = BuildRows();
+        Profiles = BuildProfiles();
+        Keypad = new(settings, Changed);
+        General = new(settings, Changed);
+        string[] names = ["Training und Testfahrt", "Qualifying", "Rennen"];
+        SessionRows = [.. AppSettings.Sessions.Select((s, i) => new SessionRow(s.Session, names[i], settings, this))];
     }
 
     public IReadOnlyList<OverlayRow> Rows { get; private set; }
@@ -91,17 +95,93 @@ public sealed class ConfigModel : Observable
             Rows = BuildRows();
             Notify();
             Notify(nameof(Rows));
+            foreach (ProfileRow p in Profiles) p.Notify(nameof(ProfileRow.Active));
             _profileChanged();
         }
     }
 
+    public IReadOnlyList<ProfileRow> Profiles { get; private set; }
+    public IReadOnlyList<SessionRow> SessionRows { get; }
+    public KeypadPage Keypad { get; }
+    public GeneralPage General { get; }
+
+    public bool AutoProfile { get => _settings.AutoProfile; set { _settings.AutoProfile = value; Notify(); Changed(); } }
+    public string StartMode { get => _settings.StartMode; set { if (value == _settings.StartMode) return; _settings.StartMode = value; Notify(); Changed(); StartModeChanged?.Invoke(); } }
+
+    public event Action? StartModeChanged;
+
+    public void Changed() => _settingChanged();
+
+    public void Rename(Profile p, string name)
+    {
+        _settings.RenameProfile(p, name);
+        RefreshProfiles();
+    }
+
+    public void AddProfile(Profile from, string name)
+    {
+        _settings.AddProfile(from, name);
+        RefreshProfiles();
+    }
+
+    public void Delete(ProfileRow row)
+    {
+        if (!row.Confirm)
+        {
+            foreach (ProfileRow r in Profiles) r.Confirm = r == row;
+            return;
+        }
+        _settings.DeleteProfile(row.Profile);
+        RefreshProfiles();
+        _profileChanged();
+    }
+
+    /// <summary>Alles neu anzeigen, wenn sich die Einstellungen im Ganzen geändert haben</summary>
+    public void Refresh()
+    {
+        RefreshProfiles();
+        Keypad.Refresh();
+        General.Refresh();
+        Notify(nameof(AutoProfile));
+        Notify(nameof(StartMode));
+        _profileChanged();
+    }
+
+    private void RefreshProfiles()
+    {
+        Rows = BuildRows();
+        Profiles = BuildProfiles();
+        Notify(nameof(Rows));
+        Notify(nameof(Profiles));
+        Notify(nameof(ProfileNames));
+        Notify(nameof(ActiveProfile));
+        foreach (SessionRow s in SessionRows)
+        {
+            s.Notify(nameof(SessionRow.Choices));
+            s.Notify(nameof(SessionRow.Choice));
+        }
+        Changed();
+    }
+
+    private List<ProfileRow> BuildProfiles() => [.. _settings.Profiles.Select(p => new ProfileRow(p, this))];
+
     public string Page
     {
         get => _page;
-        set { _page = value; Notify(); Notify(nameof(OnOverlays)); }
+        set
+        {
+            _page = value;
+            Keypad.Cancel();
+            Notify();
+            foreach (string name in new[] { nameof(OnOverlays), nameof(OnProfiles), nameof(OnKeypad), nameof(OnStart), nameof(OnGeneral) }) Notify(name);
+        }
     }
 
     public bool OnOverlays => _page == "Overlays";
+    public bool OnProfiles => _page == "Profile";
+    public bool OnKeypad => _page == "Keypad";
+    public bool OnStart => _page == "Start";
+    public bool OnGeneral => _page == "Allgemein";
     public string Status { get => _status; set { if (_status != value) { _status = value; Notify(); } } }
     public bool Connected { get => _connected; set { if (_connected != value) { _connected = value; Notify(); } } }
 

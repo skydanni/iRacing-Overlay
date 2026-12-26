@@ -115,6 +115,7 @@ internal static class Log
     public static string File { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "iRacing Overlay", "diagnose.txt");
     public static bool Enabled { get; set; }
+    private static string? _last;
 
     public static void Note(string text)
     {
@@ -123,6 +124,8 @@ internal static class Log
 
     public static void Write(string text)
     {
+        if (text == _last) return;      // ein Fehler in jedem Bild soll die Datei nicht füllen
+        _last = text;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(File))!);

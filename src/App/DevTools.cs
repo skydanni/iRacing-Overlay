@@ -59,6 +59,7 @@ internal static class DevTools
                 {
                     r.Spotter, r.Front, r.Rear, r.Stamp, Cars = r.Cars.Select(c => new object[] { c.Index, c.Lane, Math.Round(c.Raw, 3), Math.Round(c.Ahead, 3) }),
                 },
+                box = f.PitMenu is not { } m ? null : new object?[] { m.Flags, m.Fuel, m.Compound, m.Room, m.AutoFuel },
                 um = ReferenceEquals(f.Tables, s_recorded) || f.SessionTime % 2 >= 0.1 ? null : TableRecord.Of(f.Around),
                 tab = ReferenceEquals(f.Tables, s_recorded) || f.SessionTime % 2 >= 0.1 ? null : TableRecord.Of(f.Tables),
             }));
@@ -68,11 +69,17 @@ internal static class DevTools
     }
 
     /// <summary>Config-Fenster als PNG, ohne es zu öffnen.</summary>
-    public static void SaveConfigPicture(string file, bool expanded)
+    public static void SaveConfigPicture(string file, bool expanded, string page)
     {
         AppSettings settings = new AppSettings().Normalize();
         settings.Active.Overlays["input"].On = false;
-        var model = new ConfigModel(settings, _ => { }, () => { }) { Status = "Demo-Modus", Connected = true };
+        var model = new ConfigModel(settings, _ => { }, () => { }, () => { }) { Status = "Demo-Modus", Connected = true };
+        model.Page = page;
+        if (page != "Overlays")      // alles zeigen, was die Seite kann
+        {
+            model.AutoProfile = model.Keypad.On = model.General.LogOn = true;
+            expanded = false;
+        }
         if (expanded)
         {
             foreach (OverlayRow r in model.Rows.Where(r => r.HasOptions)) r.Expanded = true;

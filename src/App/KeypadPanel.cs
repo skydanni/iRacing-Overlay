@@ -25,7 +25,7 @@ public sealed class KeypadPanel() : DrawnPanel(W, H)
 
     protected override void Draw(DrawingContext dc)
     {
-        Frame(dc, "#1b1e24", "#3a3f48", 8);
+        Frame(dc, "#1b1e24", "#3a3f48", 4);
         Text(dc, "KEYPAD", 10, H / 2, SansBold, 7, "#8b949e", Align.Left);
         Text(dc, _text, TextAt, H / 2, SansBold, 10, _text == Example ? "#8b949e" : "#ffffff", Align.Left);
     }

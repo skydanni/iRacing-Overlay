@@ -13,6 +13,15 @@
     <DockPanel.Resources>
       <local:ChoiceConverter x:Key="Is"/>
       <BooleanToVisibilityConverter x:Key="Show"/>
+      <Style x:Key="Help" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="FontSize" Value="13"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="8,0,0,14"/>
+      </Style>
+      <Style x:Key="Under" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="FontSize" Value="13"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,3,0,0"/>
+      </Style>
+      <Style x:Key="Card" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="16,14"/><Setter Property="Margin" Value="8,22,0,0"/>
+      </Style>
     </DockPanel.Resources>
 
     <DockPanel DockPanel.Dock="Top" Height="40" Background="{StaticResource Deep}">
@@ -52,13 +61,151 @@
 
     <DockPanel Margin="18,12,0,0">
       <TextBlock DockPanel.Dock="Top" Text="{Binding Page}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
-      <TextBlock DockPanel.Dock="Top" Text="Diese Seite kommt in Schritt 6." Foreground="{StaticResource Muted}">
-        <TextBlock.Style>
-          <Style TargetType="TextBlock">
-            <Style.Triggers><DataTrigger Binding="{Binding OnOverlays}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
-          </Style>
-        </TextBlock.Style>
-      </TextBlock>
+
+      <ScrollViewer DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding OnProfiles, Converter={StaticResource Show}}">
+        <StackPanel Margin="0,0,18,18">
+          <TextBlock Text="Jedes Profil merkt sich, welche Anzeigen an sind und wie deckend sie sind. Alles andere gilt für alle Profile." Style="{StaticResource Help}"/>
+          <Grid Margin="8,0,0,4" TextElement.Foreground="{StaticResource Muted}" TextElement.FontSize="12">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="68"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <TextBlock Text="Aktiv"/><TextBlock Grid.Column="1" Text="Name (zum Umbenennen anklicken)"/>
+          </Grid>
+          <ItemsControl ItemsSource="{Binding Profiles}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border BorderBrush="#262b33" BorderThickness="0,1,0,0" Height="44" Padding="8,0">
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="68"/><ColumnDefinition Width="300"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <RadioButton Style="{StaticResource Radio}" GroupName="Profil" IsChecked="{Binding Active}" AutomationProperties.Name="{Binding Name}"/>
+                    <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" MaxLength="30" VerticalAlignment="Center" KeyDown="OnNameKey"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="22,0,0,0">
+                      <Button Style="{StaticResource Link}" Content="Kopieren" Click="OnCopyProfile"/>
+                      <Button Style="{StaticResource Link}" Content="{Binding DeleteText}" Click="OnDeleteProfile" IsEnabled="{Binding CanDelete}" Margin="22,0,0,0"/>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Style="{StaticResource Btn}" Content="Neues Profil" HorizontalAlignment="Left" Margin="8,12,0,0" Click="OnNewProfile"/>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <DockPanel LastChildFill="False">
+                <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding AutoProfile}" AutomationProperties.Name="Profil automatisch wechseln"/>
+                <TextBlock Text="Profil automatisch nach Session wechseln" Margin="14,0,0,2"/>
+              </DockPanel>
+              <ItemsControl ItemsSource="{Binding SessionRows}" Focusable="False" Margin="48,10,0,0" Visibility="{Binding AutoProfile, Converter={StaticResource Show}}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,4" LastChildFill="False">
+                      <TextBlock Text="{Binding Name}" Width="190" VerticalAlignment="Center"/>
+                      <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Choice}" MinWidth="180" AutomationProperties.Name="{Binding Name}"/>
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <ScrollViewer DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding OnKeypad, Converter={StaticResource Show}}">
+        <StackPanel Margin="0,0,18,18" DataContext="{Binding Keypad}">
+          <DockPanel LastChildFill="False" Margin="8,4,0,8">
+            <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding On}" AutomationProperties.Name="Keypad"/>
+            <TextBlock Text="Boxenmenü mit Tasten bedienen" Margin="14,0,0,2"/>
+          </DockPanel>
+          <TextBlock Style="{StaticResource Help}" Text="Solange iRacing läuft, gehören die Tasten unten dem Overlay und kommen in keinem anderen Programm an, auch nicht im Chat. Die Boxenbefehle wirken nur, wenn du im Auto sitzt."/>
+          <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border BorderBrush="#262b33" BorderThickness="0,1,0,0" Height="41" Padding="8,0">
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="228"/><ColumnDefinition Width="170"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Content="{Binding KeyText}" Click="OnPickKey" VerticalAlignment="Center" Padding="10,4,10,6" AutomationProperties.Name="{Binding Name}">
+                      <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Btn}">
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasKey}" Value="False"><Setter Property="Foreground" Value="{StaticResource Muted}"/></DataTrigger>
+                            <DataTrigger Binding="{Binding Waiting}" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Accent}"/><Setter Property="Foreground" Value="{StaticResource Accent}"/></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Button.Style>
+                    </Button>
+                    <Button Grid.Column="2" Style="{StaticResource Link}" Content="Entfernen" Click="OnClearKey" HorizontalAlignment="Left" Margin="18,0,0,0" Visibility="{Binding HasKey, Converter={StaticResource Show}}"/>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <DockPanel Margin="8,12,0,0" LastChildFill="False">
+            <Button Style="{StaticResource Btn}" Content="Belegung „Numpad“ laden" Click="OnNumpad"/>
+            <TextBlock Text="{Binding Message}" Foreground="#ffd33d" VerticalAlignment="Center" Margin="16,0,0,2" TextWrapping="Wrap"/>
+          </DockPanel>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <DockPanel LastChildFill="False">
+                <TextBlock Text="Sprit je Tastendruck" Width="200" VerticalAlignment="Center"/>
+                <RadioButton Style="{StaticResource Choice}" Content="1 Liter" IsChecked="{Binding FuelStep, Converter={StaticResource Is}, ConverterParameter=1}"/>
+                <RadioButton Style="{StaticResource Choice}" Content="2 Liter" IsChecked="{Binding FuelStep, Converter={StaticResource Is}, ConverterParameter=2}"/>
+                <RadioButton Style="{StaticResource Choice}" Content="5 Liter" IsChecked="{Binding FuelStep, Converter={StaticResource Is}, ConverterParameter=5}"/>
+              </DockPanel>
+              <DockPanel LastChildFill="False" Margin="0,14,0,0">
+                <TextBlock Text="Zuletzt gedrückte Taste" Width="200"/>
+                <TextBlock Text="{Binding LastKey}" FontWeight="SemiBold"/>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <StackPanel DockPanel.Dock="Top" Margin="8,4,18,18" Visibility="{Binding OnStart, Converter={StaticResource Show}}">
+        <RadioButton Style="{StaticResource Radio}" GroupName="Start" IsChecked="{Binding StartMode, Converter={StaticResource Is}, ConverterParameter=manual}" Margin="0,0,0,20">
+          <StackPanel><TextBlock Text="Manuell"/><TextBlock Style="{StaticResource Under}" Text="Du startest das Programm selbst."/></StackPanel>
+        </RadioButton>
+        <RadioButton Style="{StaticResource Radio}" GroupName="Start" IsChecked="{Binding StartMode, Converter={StaticResource Is}, ConverterParameter=windows}" Margin="0,0,0,20">
+          <StackPanel><TextBlock Text="Mit Windows"/><TextBlock Style="{StaticResource Under}" Text="Startet bei der Anmeldung minimiert in der Taskleiste. Die Overlays erscheinen, sobald du im Auto sitzt."/></StackPanel>
+        </RadioButton>
+        <RadioButton Style="{StaticResource Radio}" GroupName="Start" IsChecked="{Binding StartMode, Converter={StaticResource Is}, ConverterParameter=iracing}">
+          <StackPanel><TextBlock Text="Mit iRacing"/><TextBlock Style="{StaticResource Under}" Text="Startet minimiert, sobald du in iRacing eine Session öffnest, und beendet sich danach wieder. Dafür wartet nach der Anmeldung ein kleines Programm unsichtbar im Hintergrund."/></StackPanel>
+        </RadioButton>
+      </StackPanel>
+
+      <Grid DockPanel.Dock="Top" Visibility="{Binding OnGeneral, Converter={StaticResource Show}}">
+      <StackPanel Margin="0,0,18,18" DataContext="{Binding General}">
+        <Border Style="{StaticResource Card}" Margin="8,4,0,0">
+          <StackPanel>
+            <TextBlock Text="Einstellungen des alten Overlays übernehmen" FontWeight="SemiBold"/>
+            <TextBlock Style="{StaticResource Under}" Margin="0,4,0,12" Text="Übernimmt Positionen, Größe, Deckkraft, Optionen und Keypad. Deine jetzigen Positionen werden dabei ersetzt, das alte Overlay bleibt unverändert."/>
+            <DockPanel LastChildFill="False">
+              <Button Style="{StaticResource Btn}" Content="Datei wählen …" Click="OnImport"/>
+              <Button Style="{StaticResource Btn}" Content="Rückgängig" Click="OnUndoImport" Margin="10,0,0,0" Visibility="{Binding CanUndo, Converter={StaticResource Show}}"/>
+              <TextBlock Text="{Binding Message}" Foreground="#ffd33d" VerticalAlignment="Center" Margin="16,0,0,2" TextWrapping="Wrap"/>
+            </DockPanel>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}" Margin="8,14,0,0">
+          <DockPanel LastChildFill="False">
+            <StackPanel Width="520">
+              <TextBlock Text="Herstellerlogos" FontWeight="SemiBold"/>
+              <TextBlock Style="{StaticResource Under}" Text="Eigene Bilder wie bmw.png erscheinen in den Standings statt der Kürzel."/>
+            </StackPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Ordner öffnen" VerticalAlignment="Center" Click="OnLogos"/>
+          </DockPanel>
+        </Border>
+        <Border Style="{StaticResource Card}" Margin="8,14,0,0">
+          <DockPanel LastChildFill="False">
+            <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding LogOn}" AutomationProperties.Name="Diagnose-Log"/>
+            <StackPanel Margin="14,0,0,0" Width="472">
+              <TextBlock Text="Diagnose-Log" FontWeight="SemiBold"/>
+              <TextBlock Style="{StaticResource Under}" Text="Schreibt Verbindung, Keypad-Befehle und Fehler in eine Textdatei. Hilft bei der Fehlersuche."/>
+            </StackPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Ordner öffnen" VerticalAlignment="Center" Click="OnLogFolder"/>
+          </DockPanel>
+        </Border>
+        <TextBlock Text="{Binding Version, StringFormat=Version {0}}" Foreground="{StaticResource Muted}" FontSize="12" Margin="8,16,0,0"/>
+      </StackPanel>
+      </Grid>
 
       <DockPanel Visibility="{Binding OnOverlays, Converter={StaticResource Show}}">
         <Grid DockPanel.Dock="Top" Margin="8,0,26,4" TextElement.Foreground="{StaticResource Muted}" TextElement.FontSize="12">
@@ -66,7 +213,7 @@
           <TextBlock Text="An"/><TextBlock Grid.Column="1" Text="Anzeige"/><TextBlock Grid.Column="2" Text="Größe"/><TextBlock Grid.Column="3" Text="Deckkraft"/>
         </Grid>
         <TextBlock DockPanel.Dock="Bottom" Foreground="{StaticResource Muted}" FontSize="12" Margin="8,8,18,12" TextWrapping="Wrap"
-                   Text="An/Aus und Deckkraft gelten nur für das gewählte Profil. Position, Größe und Optionen gelten für alle Profile. „folgt“: Diese Anzeige wird noch gebaut."/>
+                   Text="An/Aus und Deckkraft gelten nur für das gewählte Profil. Position, Größe und Optionen gelten für alle Profile."/>
         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
           <ItemsControl ItemsSource="{Binding Rows}" Margin="0,0,18,0" Focusable="False">
             <ItemsControl.ItemTemplate>
@@ -78,7 +225,6 @@
                       <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding On}" AutomationProperties.Name="{Binding Name}"/>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}"/>
-                        <TextBlock Text="{Binding Hint}" Foreground="{StaticResource Muted}" FontSize="11" Margin="8,3,0,0"/>
                         <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><DataTrigger Binding="{Binding On}" Value="False"><Setter Property="Opacity" Value="0.45"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
                       </StackPanel>
                       <StackPanel Grid.Column="2" Orientation="Horizontal">

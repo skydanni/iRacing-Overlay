@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows.Threading;
 using IRacingOverlay.Core;
 using IRacingOverlay.Sdk;
@@ -13,6 +14,7 @@ public sealed class OverlayManager
     private readonly DispatcherTimer _check = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly AppSettings _settings;
     private bool _editing, _drawing;
+    private (string Action, long At)? _pressed;
 
     /// <summary>Position wurde mit der Maus geändert oder zurückgeholt.</summary>
     public event Action? PositionChanged;
@@ -45,6 +47,7 @@ public sealed class OverlayManager
         ["radar"] = () => new RadarPanel(),
         ["flag"] = () => new FlagPanel(),
         ["inc"] = () => new IncidentPanel(),
+        ["keyt"] = () => new KeypadPanel(),
     };
 
     public static bool IsBuilt(string id) => Panels.ContainsKey(id);
@@ -91,6 +94,28 @@ public sealed class OverlayManager
         UpdateVisibility();
     }
 
+    /// <summary>Keypad-Taste: Boxenbefehl schicken und zeigen, was danach eingestellt ist.</summary>
+    public void PressKey(string action)
+    {
+        if (_source.Read()?.PitMenu is not { } menu) return;
+        IReadOnlyList<PitCommand> commands = menu.Commands(action, _settings.Keypad.FuelStep);
+        _source.Send(commands);
+        _pressed = (action, Stopwatch.GetTimestamp());
+        Log.Note($"Keypad {action}: {string.Join(' ', commands.Select(c => $"{c.Mode}/{c.Value}"))}, vorher: {menu.Text(action)}");
+        UpdateVisibility();
+    }
+
+    /// <summary>Sekunden seit dem letzten Tastendruck</summary>
+    private double SincePress => _pressed is { } p ? Stopwatch.GetElapsedTime(p.At).TotalSeconds : double.PositiveInfinity;
+
+    private const double ShowKeypad = 2.5, KeypadDelay = 0.15;       // iRacing braucht einen Moment, bis der neue Wert gemeldet wird
+
+    private void UpdateKeypad(KeypadPanel panel, CarFrame? live)
+    {
+        if (SincePress >= ShowKeypad) panel.Show(null);
+        else panel.Show(SincePress < KeypadDelay ? "…" : live?.PitMenu?.Text(_pressed!.Value.Action) ?? "–");
+    }
+
     public void RecordTrackAgain() => _source.RecordTrackAgain();
 
     public bool Editing
@@ -123,6 +148,7 @@ public sealed class OverlayManager
         foreach ((string id, OverlayWindow w) in _windows)
         {
             bool on = _settings.Active.Overlays[id].On;
+            if (w.Panel is KeypadPanel k && !w.IsVisible) UpdateKeypad(k, now);
             Show(w, on && (_editing || Wanted(id, now)));
             // Wer nur bei Bedarf erscheint, muss sofort kommen. Deshalb läuft der Takt weiter, solange der Fahrer im Auto sitzt.
             any |= w.IsVisible || (on && OnDemand(id) && now is { OnTrack: true });
@@ -133,10 +159,11 @@ public sealed class OverlayManager
     private static bool OnDemand(string id) => id is "radar" or "flag" or "inc";
 
     /// <summary>Hat die Anzeige gerade etwas zu zeigen?</summary>
-    private static bool Wanted(string id, CarFrame? f) => id switch
+    private bool Wanted(string id, CarFrame? f) => id switch
     {
         // Das Setup gehört in Box und Garage, dort sitzt der Fahrer oft nicht im Auto.
         "setup" => f?.Tables?.Info.InBox == true,
+        "keyt" => SincePress < ShowKeypad,
         "radar" => f is { OnTrack: true, Around.Radar: not null },
         "flag" => f is { OnTrack: true, Around.Flag: not null },
         "inc" => f is { OnTrack: true, Around.Incident: not null },
@@ -163,6 +190,11 @@ public sealed class OverlayManager
         CarFrame? live = _source.Read(), example = _editing ? _example.Example() : null;
         foreach ((string id, OverlayWindow w) in _windows)
         {
+            if (w.Panel is KeypadPanel k)
+            {
+                if (w.IsVisible) UpdateKeypad(k, live);
+                continue;
+            }
             bool wanted = Wanted(id, live);
             CarFrame? frame = _editing && (live is not { OnTrack: true } || (OnDemand(id) && !wanted)) ? example : live;
             if (OnDemand(id) && !_editing)
