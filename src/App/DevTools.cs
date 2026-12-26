@@ -55,6 +55,10 @@ internal static class DevTools
                 thr = f.Throttle, brk = f.Brake, steer = f.Steering, pit = f.Pit, limiter = f.Limiter, outlap = f.OutLap,
                 delta = f.RawDelta, best = f.Best, lap_cur = f.LapTime, fuel = f.Fuel.Liters, f_cur = f.Fuel.Current, f_avg = f.Fuel.Average,
                 f_last = f.Fuel.Last, lap_prog = f.Fuel.Progress, race_laps = f.Fuel.RaceLaps, race_est = f.Fuel.Estimated,
+                nah = f.Around?.Radar is not { } r ? null : new
+                {
+                    r.Spotter, r.Front, r.Rear, r.Stamp, Cars = r.Cars.Select(c => new object[] { c.Index, c.Lane, Math.Round(c.Raw, 3), Math.Round(c.Ahead, 3) }),
+                },
                 um = ReferenceEquals(f.Tables, s_recorded) || f.SessionTime % 2 >= 0.1 ? null : TableRecord.Of(f.Around),
                 tab = ReferenceEquals(f.Tables, s_recorded) || f.SessionTime % 2 >= 0.1 ? null : TableRecord.Of(f.Tables),
             }));

@@ -192,21 +192,36 @@ public sealed class TrackPanel() : MovingPanel<TrackView>(W, H, 30, f => f.Aroun
     }
 }
 
-/// <summary>Autos direkt neben, vor und hinter dem Fahrer. Gelb = daneben, rot = Überlappung (Vorlage: RadarPanel)</summary>
+/// <summary>Autos direkt neben, vor und hinter dem Fahrer. Gelb = daneben, rot = Überlappung (Aussehen: RadarPanel der Vorlage)</summary>
 public sealed class RadarPanel() : MovingPanel<Radar>(W, H, 60, f => f.Around?.Radar)
 {
     private const double W = 110, H = 150, Edge = 6, Inner = W - 2 * Edge, Tall = H - 2 * Edge, Lane = Inner / 3;
     private const double PerMeter = (Tall / 2 - 6) / Radar.Range, CarLength = 4.6 * PerMeter, CarWidth = Lane * 0.42;
 
+    private readonly Dictionary<int, double> _lanes = [];
+    private double _before;
+
     protected override void Draw(DrawingContext dc, Radar d)
     {
+        // Seit der Messung ist etwas Zeit vergangen: weiterrechnen, sonst ruckelt es, weil Bild und Messung nicht im selben Takt laufen.
+        double since = d.Stamp > 0 ? Math.Clamp(Now - d.Stamp, 0, 0.1) : 0;
+        double step = Now - _before, slide = 1 - Math.Exp(-Math.Max(step, 0) / 0.07);
+        if (step > 0.3) _lanes.Clear();
+        _before = Now;
+        foreach (int gone in _lanes.Keys.Where(i => !d.Cars.Any(c => c.Index == i)).ToArray()) _lanes.Remove(gone);
+
         Frame(dc, "#4a4d53", "#5c6067", 5);
         dc.PushTransform(new TranslateTransform(Edge, Edge));
         for (int q = 1; q < 8; q++) dc.DrawLine(Line("#53565c", 0.6), new Point(0, Tall * q / 8), new Point(Inner, Tall * q / 8));
         Side(dc, d.Left, 0);
         Side(dc, d.Right, 2 * Lane);
         dc.PushClip(new RectangleGeometry(new Rect(0, 0, Inner, Tall)));
-        foreach (RadarCar c in d.Cars) CarAt(dc, c.Lane, c.Ahead, c.Color);
+        foreach (RadarCar c in d.Cars) {
+            // Seitenwechsel als kurze Bewegung statt als Sprung
+            double lane = _lanes.TryGetValue(c.Index, out double old) ? old + (c.Lane - old) * slide : c.Lane;
+            _lanes[c.Index] = lane;
+            CarAt(dc, lane, c.Ahead + c.Speed * since, c.Color);
+        }
         CarAt(dc, 1, 0, "#f0f0f0");
         dc.Pop();
         dc.Pop();
@@ -219,7 +234,7 @@ public sealed class RadarPanel() : MovingPanel<Radar>(W, H, 60, f => f.Around?.R
         dc.DrawRoundedRectangle(Fill(tint), null, new Rect(x + 3, 2, Lane - 6, Tall - 4), 5, 5);
     }
 
-    private static void CarAt(DrawingContext dc, int lane, double ahead, string color)
+    private static void CarAt(DrawingContext dc, double lane, double ahead, string color)
     {
         double x = Lane * (lane + 0.5), y = Tall / 2 - ahead * PerMeter;
         dc.DrawRoundedRectangle(Fill(color), null, new Rect(x - CarWidth / 2, y - CarLength / 2, CarWidth, CarLength), CarWidth * 0.35, CarWidth * 0.35);

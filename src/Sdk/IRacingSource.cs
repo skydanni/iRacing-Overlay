@@ -85,6 +85,8 @@ public sealed class IRacingSource : ICarSource
                         tablesAt = last.TotalSeconds;
                     }
                     frame = frame with { Tables = tables, Around = _around.Update(memory, _calculator, tables, last.TotalSeconds) };
+                    if (frame.Around is { Radar: { } radar } around)        // Zeitpunkt der Messung, damit das Radar bis zum Zeichnen weiterrechnen kann
+                        frame = frame with { Around = around with { Radar = radar with { Stamp = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency } } };
                     _current = frame;
                     _record?.Invoke(frame);
                     break;

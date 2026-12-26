@@ -211,6 +211,44 @@ public class ReferenceTests
         Assert.True(radars > 200 && incidents > 200 && maps > 1000, $"zu wenig verglichen: {radars} Radar, {incidents} Vorfall, {maps} Karte");
     }
 
+    /// <summary>Radar mit zwei Autos: Nummer 1 überholt links, Nummer 2 fährt rechts mit. Rückgabe je Messpunkt: wahrer Abstand und Anzeige.</summary>
+    private static IEnumerable<(double Now, double[] True, Radar? Radar)> Overtake()
+    {
+        var radar = new RadarCalculator();
+        var noise = new Random(3);
+        for (int k = 0; k < 600; k++)
+        {
+            double now = 100 + k / 60.0, first = -20 + 4 * (k / 60.0), second = 1.5 * Math.Sin(now);
+            double At(double meters) => (0.9999 + k / 60.0 * 60 / 5000 + meters / 5000) % 1;
+            double[] seen = [0, first + (noise.NextDouble() - 0.5) * 0.2, second + (noise.NextDouble() - 0.5) * 0.2];
+            var arrays = new { CarIdxLapDistPct = seen.Select(At), CarIdxTrackSurface = new[] { 3, 3, 3 }, CarIdxOnPitRoad = new[] { 0, 0, 0 } };
+            var values = new { PlayerCarIdx = 0, OnPitRoad = 0, CarLeftRight = Math.Abs(first) < 4.8 ? 4 : 3 };
+            yield return (now, [0, first, second], radar.Update(new Fake(JsonSerializer.SerializeToElement(arrays), JsonSerializer.SerializeToElement(values), SessionNode.Parse("a: 1")), 5000, now));
+        }
+    }
+
+    [Fact]
+    public void RadarZeigtEchteAbstaendeOhneSpruenge()
+    {
+        var last = new Dictionary<int, double>();
+        int compared = 0;
+        foreach ((double now, double[] real, Radar? r) in Overtake())
+        {
+            foreach (RadarCar c in r?.Cars ?? [])
+            {
+                Assert.True(c.Index > 0, "Auto nicht zugeordnet");
+                if (now < 100.5) continue;
+                compared++;
+                Assert.True(Math.Abs(c.Ahead - real[c.Index]) < 0.25, $"{now:F2}: Auto {c.Index} bei {c.Ahead:F2} statt {real[c.Index]:F2}");
+                if (last.TryGetValue(c.Index, out double before)) Assert.True(Math.Abs(c.Ahead - before) < 0.15, $"{now:F2}: Sprung bei Auto {c.Index}");
+                last[c.Index] = c.Ahead;
+                if (c.Index == 2) Assert.Equal(2, c.Lane);                              // bleibt rechts, auch wenn das andere näher ist
+                else if (Math.Abs(Math.Abs(real[1]) - 4.7) > 1.3) Assert.Equal(Math.Abs(real[1]) < 4.7 ? 0 : 1, c.Lane);
+            }
+        }
+        Assert.True(compared > 900, $"zu wenig verglichen: {compared}");
+    }
+
     [Fact]
     public void WeisseFlaggeNur15Sekunden()
     {

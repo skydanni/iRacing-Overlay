@@ -13,7 +13,8 @@ public static class TableRecord
             cars = s.Track.Cars.OrderBy(c => c.At).Select(c => new object?[] { c.At, c.Place, c.Me, c.Color }), multi = s.Track.Multiclass,
             pit = s.Track.Box is { } b ? new[] { b.From, b.To } : null, loss = s.Track.Loss, split = s.Track.Split is { } p ? new[] { p.Lane, p.Service } : null,
         },
-        radar = s.Radar is not { } r ? null : new object?[] { r.Left, r.Right, r.Cars.Select(c => new object[] { c.Lane, c.Ahead, c.Color }) },
+        // Nur welche Seite belegt ist: Die Abstände zeigt der Neubau bewusst anders als das Original.
+        radar = s.Radar is not { } r || (r.Left ?? r.Right) is null ? null : new[] { r.Left is not null, r.Right is not null },
         flag = s.Flag is not { } f ? null : new object[] { f.Name, f.Waving },
         inc = s.Incident is not { } i ? null : new object?[]
         {

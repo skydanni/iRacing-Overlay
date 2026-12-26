@@ -65,7 +65,7 @@ public sealed class DemoSource : ICarSource
         double ahead = 9 * Math.Sin(t * 0.5);
         bool red = Math.Abs(ahead) < 3, side = Math.Abs(ahead) < 6;
         string near = red ? Radar.Red : Radar.Yellow;
-        var radar = new Radar(null, side ? near : null, [new(side ? 2 : 1, side ? Math.Clamp(ahead, -4, 4) : ahead, near), new(1, -11 + 2 * Math.Sin(t), Radar.Grey)]);
+        var radar = new Radar(null, side ? near : null, [new(1, side ? 2 : 1, ahead, near), new(2, 1, -11 + 2 * Math.Sin(t), Radar.Grey)]);
 
         string? flag = new[] { "GREEN", "YELLOW", "BLUE", "CHECKERED", "REPAIR", null }[(int)(t / 3) % 6];
         double since = t % 24, my = Wrap(t / 90), distance = Math.Max(15, 520 - since * 28);
