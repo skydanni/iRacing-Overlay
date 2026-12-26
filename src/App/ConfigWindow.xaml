@@ -1,0 +1,143 @@
+<Window x:Class="IRacingOverlay.App.ConfigWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:IRacingOverlay.App"
+        Title="iRacing Overlay" Width="1080" Height="800" MinWidth="980" MinHeight="420"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" Background="#1b1e24">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
+
+  <DockPanel x:Name="Root" Background="{StaticResource Back}" TextElement.Foreground="{StaticResource Fg}"
+             TextElement.FontFamily="Segoe UI" TextElement.FontSize="14" UseLayoutRounding="True">
+    <DockPanel.Resources>
+      <local:ChoiceConverter x:Key="Is"/>
+      <BooleanToVisibilityConverter x:Key="Show"/>
+    </DockPanel.Resources>
+
+    <DockPanel DockPanel.Dock="Top" Height="40" Background="{StaticResource Deep}">
+      <Button DockPanel.Dock="Right" Style="{StaticResource Caption}" Content="&#xE8BB;" Click="OnClose" ToolTip="Beenden (auch die Overlays)"/>
+      <Button DockPanel.Dock="Right" Style="{StaticResource Caption}" Content="&#xE922;" Click="OnMaximize" ToolTip="Maximieren"/>
+      <Button DockPanel.Dock="Right" Style="{StaticResource Caption}" Content="&#xE921;" Click="OnMinimize" ToolTip="Minimieren (Overlays laufen weiter)"/>
+      <Border Width="4" Height="16" CornerRadius="2" Background="#e5534b" Margin="14,0,10,0"/>
+      <TextBlock Text="iRacing Overlay" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,2"/>
+    </DockPanel>
+
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="18,13">
+      <DockPanel LastChildFill="False">
+        <Ellipse Width="9" Height="9" VerticalAlignment="Center" Margin="0,2,12,0">
+          <Ellipse.Style>
+            <Style TargetType="Ellipse">
+              <Setter Property="Fill" Value="{StaticResource Muted}"/>
+              <Style.Triggers><DataTrigger Binding="{Binding Connected}" Value="True"><Setter Property="Fill" Value="{StaticResource Green}"/></DataTrigger></Style.Triggers>
+            </Style>
+          </Ellipse.Style>
+        </Ellipse>
+        <TextBlock Text="{Binding Status}" VerticalAlignment="Center"/>
+        <Button DockPanel.Dock="Right" Style="{StaticResource PinkBtn}" Content="Positionen bearbeiten" Click="OnEdit"/>
+        <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding ProfileNames}" SelectedItem="{Binding ActiveProfile}" MinWidth="110" Margin="12,0"/>
+        <TextBlock DockPanel.Dock="Right" Text="Profil" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Left" Width="180" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0" Padding="12">
+      <StackPanel>
+        <RadioButton Style="{StaticResource Nav}" Content="Overlays" IsChecked="{Binding Page, Converter={StaticResource Is}, ConverterParameter=Overlays}"/>
+        <RadioButton Style="{StaticResource Nav}" Content="Profile" IsChecked="{Binding Page, Converter={StaticResource Is}, ConverterParameter=Profile}"/>
+        <RadioButton Style="{StaticResource Nav}" Content="Keypad" IsChecked="{Binding Page, Converter={StaticResource Is}, ConverterParameter=Keypad}"/>
+        <RadioButton Style="{StaticResource Nav}" Content="Start" IsChecked="{Binding Page, Converter={StaticResource Is}, ConverterParameter=Start}"/>
+        <RadioButton Style="{StaticResource Nav}" Content="Allgemein" IsChecked="{Binding Page, Converter={StaticResource Is}, ConverterParameter=Allgemein}"/>
+      </StackPanel>
+    </Border>
+
+    <DockPanel Margin="18,12,0,0">
+      <TextBlock DockPanel.Dock="Top" Text="{Binding Page}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+      <TextBlock DockPanel.Dock="Top" Text="Diese Seite kommt in Schritt 6." Foreground="{StaticResource Muted}">
+        <TextBlock.Style>
+          <Style TargetType="TextBlock">
+            <Style.Triggers><DataTrigger Binding="{Binding OnOverlays}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+          </Style>
+        </TextBlock.Style>
+      </TextBlock>
+
+      <DockPanel Visibility="{Binding OnOverlays, Converter={StaticResource Show}}">
+        <Grid DockPanel.Dock="Top" Margin="8,0,26,4" TextElement.Foreground="{StaticResource Muted}" TextElement.FontSize="12">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="68"/><ColumnDefinition Width="160"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
+          <TextBlock Text="An"/><TextBlock Grid.Column="1" Text="Anzeige"/><TextBlock Grid.Column="2" Text="Größe"/><TextBlock Grid.Column="3" Text="Deckkraft"/>
+        </Grid>
+        <TextBlock DockPanel.Dock="Bottom" Foreground="{StaticResource Muted}" FontSize="12" Margin="8,8,18,12" TextWrapping="Wrap"
+                   Text="„folgt“: Diese Anzeige wird noch gebaut. Was du hier einstellst, ist schon gespeichert."/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+          <ItemsControl ItemsSource="{Binding Rows}" Margin="0,0,18,0" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel>
+                  <Border BorderBrush="#262b33" BorderThickness="0,1,0,0" Height="35" Padding="8,0">
+                    <Grid>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="68"/><ColumnDefinition Width="160"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
+                      <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding On}" AutomationProperties.Name="{Binding Name}"/>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}"/>
+                        <TextBlock Text="{Binding Hint}" Foreground="{StaticResource Muted}" FontSize="11" Margin="8,3,0,0"/>
+                        <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><DataTrigger Binding="{Binding On}" Value="False"><Setter Property="Opacity" Value="0.45"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" Orientation="Horizontal">
+                        <Slider Minimum="50" Maximum="200" Value="{Binding Scale}"/>
+                        <TextBlock Text="{Binding Scale, StringFormat={}{0} %}" VerticalAlignment="Center" Margin="10,0,0,2"/>
+                        <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><DataTrigger Binding="{Binding On}" Value="False"><Setter Property="Opacity" Value="0.45"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                      </StackPanel>
+                      <StackPanel Grid.Column="3" Orientation="Horizontal">
+                        <Slider Minimum="10" Maximum="100" Value="{Binding Opacity}"/>
+                        <TextBlock Text="{Binding Opacity, StringFormat={}{0} %}" VerticalAlignment="Center" Margin="10,0,0,2"/>
+                        <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><DataTrigger Binding="{Binding On}" Value="False"><Setter Property="Opacity" Value="0.45"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                      </StackPanel>
+                      <ToggleButton Grid.Column="4" Style="{StaticResource OptionsLink}" IsChecked="{Binding Expanded}" Visibility="{Binding HasOptions, Converter={StaticResource Show}}"/>
+                    </Grid>
+                  </Border>
+
+                  <Border Background="{StaticResource Deep}" Padding="58,10,16,12" Visibility="{Binding Expanded, Converter={StaticResource Show}}">
+                    <StackPanel>
+                      <DockPanel Margin="0,5" LastChildFill="False" Visibility="{Binding IsDelta, Converter={StaticResource Show}}">
+                        <TextBlock Text="Vergleichen mit" Width="178" VerticalAlignment="Center"/>
+                        <RadioButton Style="{StaticResource Choice}" Content="Bestrunde" IsChecked="{Binding DeltaRef, Converter={StaticResource Is}, ConverterParameter=own}"/>
+                        <RadioButton Style="{StaticResource Choice}" Content="Optimale Runde" IsChecked="{Binding DeltaRef, Converter={StaticResource Is}, ConverterParameter=optimal}"/>
+                        <RadioButton Style="{StaticResource Choice}" Content="Session-Best aller Fahrer" IsChecked="{Binding DeltaRef, Converter={StaticResource Is}, ConverterParameter=session}"/>
+                      </DockPanel>
+                      <StackPanel Visibility="{Binding IsTrack, Converter={StaticResource Show}}">
+                        <DockPanel Margin="0,5" LastChildFill="False">
+                          <TextBlock Text="Drehen" Width="178" VerticalAlignment="Center"/>
+                          <RadioButton Style="{StaticResource Choice}" Content="0°" IsChecked="{Binding MapRotation, Converter={StaticResource Is}, ConverterParameter=0}"/>
+                          <RadioButton Style="{StaticResource Choice}" Content="90°" IsChecked="{Binding MapRotation, Converter={StaticResource Is}, ConverterParameter=90}"/>
+                          <RadioButton Style="{StaticResource Choice}" Content="180°" IsChecked="{Binding MapRotation, Converter={StaticResource Is}, ConverterParameter=180}"/>
+                          <RadioButton Style="{StaticResource Choice}" Content="270°" IsChecked="{Binding MapRotation, Converter={StaticResource Is}, ConverterParameter=270}"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,5" LastChildFill="False">
+                          <TextBlock Text="Spiegeln" Width="178"/>
+                          <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding MapFlip}" AutomationProperties.Name="Spiegeln"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,5" LastChildFill="False">
+                          <TextBlock Text="Zeitverlust Boxenstopp" Width="178" VerticalAlignment="Center"/>
+                          <RadioButton Style="{StaticResource Choice}" Content="Automatisch" IsChecked="{Binding PitFixed, Converter={StaticResource Is}, ConverterParameter=False}"/>
+                          <RadioButton Style="{StaticResource Choice}" Content="Fest" IsChecked="{Binding PitFixed, Converter={StaticResource Is}, ConverterParameter=True}"/>
+                          <StackPanel Orientation="Horizontal" Margin="18,0,0,0" Visibility="{Binding PitFixed, Converter={StaticResource Show}}">
+                            <Slider Minimum="5" Maximum="90" TickFrequency="1" SmallChange="1" LargeChange="5" Value="{Binding PitSeconds}"/>
+                            <TextBlock Text="{Binding PitSeconds, StringFormat={}{0} s}" VerticalAlignment="Center" Margin="10,0,0,2"/>
+                          </StackPanel>
+                        </DockPanel>
+                        <DockPanel Margin="0,5" LastChildFill="False">
+                          <TextBlock Text="Strecke" Width="178" VerticalAlignment="Center"/>
+                          <Button Style="{StaticResource Btn}" Content="Neu aufzeichnen" Padding="12,4,12,6" IsEnabled="False"/>
+                          <TextBlock Text="folgt mit der Streckenkarte" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="12,0"/>
+                        </DockPanel>
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </DockPanel>
+  </DockPanel>
+</Window>

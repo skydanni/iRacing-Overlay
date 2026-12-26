@@ -7,7 +7,7 @@ namespace IRacingOverlay.App;
 
 /// <summary>Zeichnet TC | Gang | km/h | ABS. Maße und Farben aus GearPanel im Python-Skript.
 /// Die Eckenradien sind halbiert, weil Tk seine geglätteten Ecken nur halb so rund zeichnet.</summary>
-public sealed class GearPanel : FrameworkElement
+public sealed class GearPanel : OverlayPanel
 {
     private const double W = 330, H = 92;
 
@@ -21,15 +21,23 @@ public sealed class GearPanel : FrameworkElement
     private static readonly Brush TcTint = Solid("#4a3f12"), AbsTint = Solid("#15335c");
     private static readonly Pen Border = Line("#57606a"), Divider = Line("#3a3f48");
 
-    private readonly double _scale;
+    private double _scale;
     private GearView? _view;
 
-    public GearPanel(double scale)
+    public GearPanel(double scale) => Scale = scale;
+
+    public override double Scale
     {
-        _scale = scale;
-        Width = W * scale;
-        Height = H * scale;
+        set
+        {
+            _scale = value;
+            Width = W * value;
+            Height = H * value;
+            InvalidateVisual();
+        }
     }
+
+    public override void Update(CarFrame frame) => Show(GearView.From(frame));
 
     /// <summary>Neuen Inhalt anzeigen. Zeichnet nur, wenn sich etwas Sichtbares geändert hat.</summary>
     public bool Show(GearView view)
