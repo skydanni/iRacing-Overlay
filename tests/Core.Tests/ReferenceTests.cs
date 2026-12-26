@@ -212,6 +212,25 @@ public class ReferenceTests
     }
 
     [Fact]
+    public void WeisseFlaggeNur15Sekunden()
+    {
+        var around = new SurroundingsCalculator();
+        var car = new CarCalculator(null);
+        SessionNode session = SessionNode.Parse("WeekendInfo:\n TrackName: x\n");
+        string? Flag(int bits, double now) => around.Update(new Fake(JsonSerializer.SerializeToElement(new { }),
+            JsonSerializer.SerializeToElement(new { SessionFlags = bits }), session), car, null, now).Flag?.Name;
+        Assert.Equal("WHITE", Flag(0x2, 100));
+        Assert.Equal("WHITE", Flag(0x2, 114.9));
+        Assert.Null(Flag(0x2, 115));
+        Assert.Equal("BLUE", Flag(0x22, 120));
+        Assert.Equal("YELLOW", Flag(0xA, 130));
+        Assert.Null(Flag(0x2, 140));
+        Assert.Equal("CHECKERED", Flag(0x3, 150));
+        Assert.Null(Flag(0, 160));
+        Assert.Equal("WHITE", Flag(0x2, 170));
+    }
+
+    [Fact]
     public void KarteBleibtErhaltenBisDieNeueFertigIst()
     {
         string folder = Directory.CreateTempSubdirectory("karten").FullName;

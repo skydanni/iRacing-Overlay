@@ -92,7 +92,7 @@ public sealed class SurroundingsCalculator
     private bool _solo;
     private int _side = 1;
     private double _sideAt = double.NegativeInfinity, _incidentAt;
-    private double? _greenSince;
+    private double? _greenSince, _whiteSince;
     private Incident? _incident;
 
     /// <summary>Fester Zeitverlust eines Boxenstopps in Sekunden, 0 = automatisch</summary>
@@ -101,7 +101,7 @@ public sealed class SurroundingsCalculator
     public void Reset()
     {
         _cars.Clear();
-        (_info, _incident, _greenSince, _side) = (null, null, null, 1);
+        (_info, _incident, _greenSince, _whiteSince, _side) = (null, null, null, null, 1);
     }
 
     /// <param name="car">schon auf demselben Stand wie die Telemetrie</param>
@@ -207,6 +207,9 @@ public sealed class SurroundingsCalculator
     {
         long f = (long)(t.Get("SessionFlags") ?? 0);
         _greenSince = (f & 0x80000004) != 0 ? _greenSince ?? now : null;
+        // iRacing meldet Weiß die ganze letzte Runde. Wunsch von Daniel: nur 15 Sekunden zeigen, danach sind andere Flaggen wieder an der Reihe.
+        _whiteSince = (f & 0x2) != 0 ? _whiteSince ?? now : null;
+        if (now - _whiteSince >= 15) f &= ~0x2;
         foreach ((long bit, string name) in FlagOrder)
             if ((f & bit) != 0) return new(name, name is "CAUTION" or "BLUE" or "CHECKERED" or "DEBRIS" || (name == "YELLOW" && (f & 0x100) != 0));
         return now - _greenSince < 5 ? new("GREEN", true) : null;      // grün nur ein paar Sekunden zeigen
