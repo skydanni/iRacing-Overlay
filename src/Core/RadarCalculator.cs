@@ -34,6 +34,8 @@ public sealed class RadarCalculator
     {
         public double Ahead, Speed, Time, Raw;
         public int? Side;
+        /// <summary>Anzahl der Messungen</summary>
+        public int Count = 1;
     }
 
     private readonly Dictionary<int, Track> _cars = [];
@@ -53,20 +55,26 @@ public sealed class RadarCalculator
     {
         int me = (int)(t.Get("PlayerCarIdx") ?? -1);
         int reported = (int)(t.Get("CarLeftRight") ?? 0);
-        if (t.Get("CarIdxLapDistPct", me) is not (>= 0 and var mine) || t.Get("OnPitRoad") is > 0 || reported == 0)
+        if (t.Get("CarIdxLapDistPct", me) is not (>= 0 and var mine))
         {
             Reset();
+            return null;
+        }
+        // Auch in der Box mitrechnen, damit bei der Ausfahrt gleich alles stimmt
+        for (int i = 0; i < MaxCars; i++) if (i != me) Measure(t, i, mine, length, now);
+        if (t.Get("OnPitRoad") is > 0 || reported == 0)
+        {
+            (_side, _sideAt, _shown) = (1, double.NegativeInfinity, false);
             return null;
         }
         // Meldung des Spotters kurz halten, damit nichts flackert
         if (reported >= 2) (_side, _sideAt) = (reported, now);
         int side = reported >= 2 || now - _sideAt < 0.25 ? _side : 1;
-        for (int i = 0; i < MaxCars; i++) if (i != me) Follow1(t, i, mine, length, now);
 
         List<(int Index, Track Car)> beside = [.. _cars.Where(c => Math.Abs(c.Value.Ahead) < 12).Select(c => (c.Key, c.Value))];
         var cars = new List<RadarCar>();
-        string? left = Assign(0, side switch { 2 or 4 => 1, 5 => 2, _ => 0 }, beside, cars);
-        string? right = Assign(2, side switch { 3 or 4 => 1, 6 => 2, _ => 0 }, beside, cars);
+        string? left = Assign(0, side switch { 2 or 4 => 1, 5 => 2, _ => 0 }, beside, cars, reported >= 2);
+        string? right = Assign(2, side switch { 3 or 4 => 1, 6 => 2, _ => 0 }, beside, cars, reported >= 2);
 
         bool near = left is not null || right is not null;
         foreach ((int i, Track c) in _cars)
@@ -85,7 +93,7 @@ public sealed class RadarCalculator
     }
 
     /// <summary>Abstand eines Autos mitführen: glätten und dabei seine Geschwindigkeit bestimmen</summary>
-    private void Follow1(ITelemetry t, int i, double mine, double length, double now)
+    private void Measure(ITelemetry t, int i, double mine, double length, double now)
     {
         double ahead = double.NaN;
         if (t.Get("CarIdxLapDistPct", i) is >= 0 and var p && t.Get("CarIdxTrackSurface", i) is not (-1 or 1) && t.Get("CarIdxOnPitRoad", i) is not > 0)
@@ -103,14 +111,19 @@ public sealed class RadarCalculator
         double dt = now - c.Time;
         if (dt <= 0) return;
         double expected = c.Ahead + c.Speed * dt, error = ahead - expected;
-        if (Math.Abs(error) > 5) (c.Ahead, c.Speed) = (ahead, 0);       // versetzt worden
-        else (c.Ahead, c.Speed) = (expected + Follow * error, c.Speed + FollowSpeed * error / dt);
+        if (Math.Abs(error) > 5) (c.Ahead, c.Speed, c.Count) = (ahead, 0, 1);       // versetzt worden
+        else
+        {
+            // Bei den ersten Messungen stärker folgen: Die Geschwindigkeit ist noch unbekannt.
+            double n = ++c.Count, follow = Math.Max(Follow, 2 * (2 * n - 1) / (n * (n + 1))), speed = Math.Max(FollowSpeed, 6 / (n * (n + 1)));
+            (c.Ahead, c.Speed) = (expected + Math.Min(follow, 1) * error, c.Speed + Math.Min(speed, 1) * error / dt);
+        }
         (c.Raw, c.Time) = (ahead, now);
         if (Math.Abs(c.Ahead) > 7) c.Side = null;
     }
 
     /// <summary>Den gemeldeten Autos einer Seite echte Autos zuordnen. Wer schon auf der Seite war, bleibt dort.</summary>
-    private static string? Assign(int side, int count, List<(int Index, Track Car)> beside, List<RadarCar> cars)
+    private static string? Assign(int side, int count, List<(int Index, Track Car)> beside, List<RadarCar> cars, bool certain)
     {
         if (count == 0) return null;
         List<(int Index, Track Car)> mine = [.. beside.OrderBy(b => b.Car.Side == side ? 0 : b.Car.Side is null ? 1 : 2).ThenBy(b => Math.Abs(b.Car.Ahead)).Take(count)];
@@ -125,6 +138,7 @@ public sealed class RadarCalculator
         beside.RemoveAll(mine.Contains);
         if (mine.Count == 0)        // gemeldet, aber kein Auto in der Nähe zu finden
         {
+            if (!certain) return Radar.Yellow;      // Meldung klingt nur noch aus: Spur noch kurz markieren, aber kein Auto erfinden
             red = true;
             cars.Add(new(-1 - side, side, 0, Radar.Red));
         }

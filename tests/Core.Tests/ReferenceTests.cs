@@ -250,6 +250,21 @@ public class ReferenceTests
     }
 
     [Fact]
+    public void RadarStimmtSofortAuchBeiSchnellenAutos()
+    {
+        var radar = new RadarCalculator();
+        for (int k = 0; k < 40; k++)
+        {
+            double real = -12 + 47 * k / 60.0;         // 170 km/h schneller, wie nach einer Boxenausfahrt gemessen
+            var arrays = new { CarIdxLapDistPct = new[] { 0.5, 0.5 + real / 5000 }, CarIdxTrackSurface = new[] { 3, 3 }, CarIdxOnPitRoad = new[] { 0, 0 } };
+            var values = new { PlayerCarIdx = 0, OnPitRoad = k < 10 ? 1 : 0, CarLeftRight = Math.Abs(real) < 4.8 ? 2 : 1 };
+            Radar? r = radar.Update(new Fake(JsonSerializer.SerializeToElement(arrays), JsonSerializer.SerializeToElement(values), SessionNode.Parse("a: 1")), 5000, 10 + k / 60.0);
+            if (k < 10) Assert.Null(r);
+            else foreach (RadarCar c in r?.Cars ?? []) if (c.Lane != 1) Assert.True(Math.Abs(c.Ahead - real) < 0.05, $"{k}: {c.Ahead} statt {real}");
+        }
+    }
+
+    [Fact]
     public void WeisseFlaggeNur15Sekunden()
     {
         var around = new SurroundingsCalculator();
