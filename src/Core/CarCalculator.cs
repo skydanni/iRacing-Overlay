@@ -7,6 +7,8 @@ public interface ITelemetry
 {
     /// <summary>Wert einer Variable, null wenn es sie bei diesem Auto nicht gibt (Ja/Nein als 1/0)</summary>
     double? Get(string name);
+    /// <summary>Wert eines bestimmten Autos aus einer Liste wie CarIdxPosition</summary>
+    double? Get(string name, int index) => null;
     SessionNode Session { get; }
 }
 
@@ -24,6 +26,9 @@ public sealed class CarCalculator(string? referenceFolder)
 
     /// <summary>own, optimal oder session</summary>
     public string DeltaRef { get; set; } = "own";
+
+    /// <summary>Selbst gemessene Bestzeit</summary>
+    public double? OwnBest => _laps.Best;
 
     /// <summary>Nach einer Trennung von iRacing alles vergessen. Die Bestrunde kommt aus der Datei zurück.</summary>
     public void Reset()

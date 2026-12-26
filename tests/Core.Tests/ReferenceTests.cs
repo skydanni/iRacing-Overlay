@@ -133,4 +133,97 @@ public class ReferenceTests
             Assert.Equal([lt[3], lt[6], lt[9]], new[] { l.Current + "|#ffffff", l.Best + "|#c9d1d9", l.Predicted + "|" + l.PredictedColor });
         }
     }
+
+    private sealed class Fake(JsonElement arrays, JsonElement values, SessionNode session) : ITelemetry
+    {
+        public SessionNode Session => session;
+
+        private static double? Value(JsonElement v) => v.ValueKind switch
+        {
+            JsonValueKind.Number => v.GetDouble(), JsonValueKind.True => 1, JsonValueKind.False => 0, _ => null,
+        };
+
+        public double? Get(string name) => values.TryGetProperty(name, out JsonElement v) ? Value(v) : null;
+        public double? Get(string name, int i) =>
+            arrays.TryGetProperty(name, out JsonElement a) && i >= 0 && i < a.GetArrayLength() ? Value(a[i]) : null;
+    }
+
+    private static void SameJson(JsonElement a, JsonElement b, string at)
+    {
+        if (a.ValueKind == JsonValueKind.Object && b.ValueKind == JsonValueKind.Object)
+            foreach (JsonProperty p in a.EnumerateObject()) SameJson(p.Value, b.GetProperty(p.Name), at + "/" + p.Name);
+        else if (a.ValueKind == JsonValueKind.Array && b.ValueKind == JsonValueKind.Array)
+        {
+            Assert.True(a.GetArrayLength() == b.GetArrayLength(), $"{at}: {b.GetArrayLength()} statt {a.GetArrayLength()} Einträge");
+            for (int i = 0; i < a.GetArrayLength(); i++) SameJson(a[i], b[i], at + "/" + i);
+        }
+        else if (a.ValueKind == JsonValueKind.Number && b.ValueKind == JsonValueKind.Number)
+            Assert.True(Math.Abs(a.GetDouble() - b.GetDouble()) < 1e-7, $"{at}: {b} statt {a}");
+        else Assert.True(a.ValueKind == b.ValueKind && a.ToString() == b.ToString(), $"{at}: {b} statt {a}");
+    }
+
+    [Fact]
+    public void Tabellen()
+    {
+        int cars = 0, near = 0;
+        foreach (JsonElement r in Load("tabellen.jsonl"))
+        {
+            SessionNode session = SessionNode.Parse(r.GetProperty("yaml").GetString()!);
+            var tables = new TableCalculator();
+            int step = 0;
+            foreach (JsonElement s in r.GetProperty("steps").EnumerateArray())
+            {
+                Tables t = tables.Update(new Fake(s.GetProperty("arrays"), s.GetProperty("values"), session), Num(r, "best"));
+                SameJson(s.GetProperty("tab"), JsonSerializer.SerializeToElement(TableRecord.Of(t)), $"{session["WeekendInfo"]["SubSessionID"].Text}.{step++}");
+                cars += t.Standings!.Classes.Sum(c => c.Rows.Count);
+                near += t.Relative.Rows.Count;
+            }
+        }
+        Assert.True(cars > 2000 && near > 800, $"zu wenig verglichen: {cars} Autos, {near} im Relative");
+    }
+
+    [Fact]
+    public void InfozeilenUndNamen()
+    {
+        foreach (JsonElement r in Load("infozeilen.jsonl"))
+        {
+            JsonElement w = r.GetProperty("weather"), i = r.GetProperty("info");
+            WeatherView wv = WeatherView.From(new((int)Num(w, "wet")!, Num(w, "precip"), Num(w, "chance")));
+            string[] wt = Texts(r, "w_text");       // [0] ist der Schrägstrich der Vorlage, hier ein Balken gleicher Farbe
+            Assert.Equal(["/|" + wv.StateColor, wv.State + "|#ffffff", wv.Forecast + "|" + wv.ForecastColor], wt);
+
+            var info = new SessionInfo("RACE", Num(i, "remain"), Num(i, "sof"), (int?)Num(i, "inc"), (int?)Num(i, "inc_limit"), i.GetProperty("setup").GetString()!, Flag(i, "modified"), true);
+            InfoView iv = InfoView.From(info, new DateTime(2026, 1, 1, 12, 34, 0));
+            string[] it = Texts(r, "i_text");       // [5] ist der rote Punkt der Vorlage
+            Assert.Equal([it[1], it[3], it[4], it[7], it[9]],
+                new[] { iv.Clock + "|#ffffff", iv.Remain + "|#ffffff", iv.Session + "|#ffffff", iv.Sof + "|#ffffff", iv.Incidents + "|" + iv.IncidentColor });
+            SetupView sv = SetupView.From(info);
+            Assert.Equal(["SETUP|#8b949e", $"· {sv.State}|{sv.Color}", sv.Name + "|#ffffff"], Texts(r, "s_text"));
+
+            string name = r.GetProperty("name").GetString()!;
+            Assert.Equal((r.GetProperty("short")[0].GetString(), r.GetProperty("short")[1].GetString()), (Labels.ShortName(name), Labels.ShortName(name, 18)));
+            Assert.Equal((r.GetProperty("make")[0].GetString(), r.GetProperty("make")[1].GetString()), CarMake.Of(r.GetProperty("car").GetString()!));
+            Assert.Equal(r.GetProperty("on").GetString(), Palette.TextOn(r.GetProperty("color").GetString()!));
+
+            foreach (bool multi in new[] { true, false })
+            {
+                int?[] expected = [.. r.GetProperty("pick")[multi ? 0 : 1].EnumerateArray().Select(e => e.ValueKind == JsonValueKind.Null ? (int?)null : e.GetInt32())];
+                int count = s_index % 27, me = s_index % 31;
+                var table = new ClassTable("", "", null, 0, null, false, [.. Enumerable.Range(0, count).Select(k => new StandingsRow { Index = k, Me = k == me })]);
+                Assert.Equal(expected, table.Visible(multi).Select(x => x?.Index));
+            }
+            s_index++;
+        }
+    }
+
+    private static int s_index;
+
+    [Fact]
+    public void DemoTabellen()
+    {
+        Tables t = DemoSource.TablesAt(10);
+        foreach (ClassTable c in t.Standings!.Classes)
+            Assert.Equal(Rating.Changes([.. c.Rows.Select(r => (r.License.Rating, r.Position))]), c.Rows.Select(r => r.RatingChange!.Value));
+        Assert.Equal((103.51, 7), (Math.Round(t.Standings.Fastest!.Value, 3), t.Relative.Rows.Count));
+    }
 }

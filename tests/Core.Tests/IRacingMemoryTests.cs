@@ -17,7 +17,7 @@ public sealed class IRacingMemoryTests : IDisposable
     {
         _map = MemoryMappedFile.CreateNew(_name, 16384);
         _v = _map.CreateViewAccessor();
-        int[] head = [2, 1, 60, 1, 500, Info, 5, Vars, 3, Length];
+        int[] head = [2, 1, 60, 1, 500, Info, 6, Vars, 3, Length];
         for (int i = 0; i < head.Length; i++) _v.Write(i * 4, head[i]);
         for (int i = 0; i < 3; i++) _v.Write(48 + i * 16 + 4, Data + i * Length);
         Var(0, 1, 0, "IsOnTrack");
@@ -25,6 +25,7 @@ public sealed class IRacingMemoryTests : IDisposable
         Var(2, 4, 8, "Speed");
         Var(3, 5, 16, "SessionTime");
         Var(4, 3, 24, "EngineWarnings");
+        Var(5, 2, 28, "CarIdxPosition", 3);
         Session("WeekendInfo:\n TrackName: Nürburg\n");
     }
 
@@ -34,11 +35,12 @@ public sealed class IRacingMemoryTests : IDisposable
         _map.Dispose();
     }
 
-    private void Var(int index, int type, int offset, string name)
+    private void Var(int index, int type, int offset, string name, int count = 1)
     {
         int at = Vars + index * 144;
         _v.Write(at, type);
         _v.Write(at + 4, offset);
+        _v.Write(at + 8, count);
         byte[] text = Encoding.ASCII.GetBytes(name);
         _v.WriteArray(at + 16, text, 0, text.Length);
     }
@@ -57,6 +59,7 @@ public sealed class IRacingMemoryTests : IDisposable
         _v.Write(at + 8, speed);
         _v.Write(at + 16, 123.456);
         _v.Write(at + 24, 0x80000010u);
+        for (int i = 0; i < 3; i++) _v.Write(at + 28 + i * 4, 7 + i);
         _v.Write(48 + buffer * 16, tick);
     }
 
@@ -70,6 +73,7 @@ public sealed class IRacingMemoryTests : IDisposable
         Assert.Equal((1, -1, 51.5, 123.456, 0x80000010),
             (m.Get("IsOnTrack"), m.Get("Gear"), m.Get("Speed"), m.Get("SessionTime"), m.Get("EngineWarnings")));
         Assert.Null(m.Get("dcABS"));
+        Assert.Equal((7, 9, null, null), (m.Get("CarIdxPosition", 0), m.Get("CarIdxPosition", 2), m.Get("CarIdxPosition", 3), m.Get("CarIdxPosition", -1)));
         Assert.Equal("Nürburg", m.Session["WeekendInfo"]["TrackName"].Text);
         Assert.Equal(IRacingMemory.State.NoNewData, m.Refresh());
 

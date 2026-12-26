@@ -17,7 +17,7 @@ public sealed class IRacingMemory(string mapName = IRacingMemory.MapName) : ITel
 
     private enum VarType { Char, Bool, Int, BitField, Float, Double }
 
-    private readonly Dictionary<string, (VarType Type, int Offset)> _vars = [];
+    private readonly Dictionary<string, (VarType Type, int Offset, int Count)> _vars = [];
     private MemoryMappedFile? _map;
     private MemoryMappedViewAccessor? _view;
     private byte[] _data = [];
@@ -59,10 +59,13 @@ public sealed class IRacingMemory(string mapName = IRacingMemory.MapName) : ITel
         return State.NoNewData;
     }
 
-    public double? Get(string name)
+    public double? Get(string name) => Get(name, 0);
+
+    public double? Get(string name, int index)
     {
-        if (!_vars.TryGetValue(name, out var x)) return null;
+        if (!_vars.TryGetValue(name, out var x) || index < 0 || index >= x.Count) return null;
         int size = x.Type switch { VarType.Char or VarType.Bool => 1, VarType.Double => 8, _ => 4 };
+        x.Offset += index * size;
         if (x.Offset < 0 || x.Offset + size > _data.Length) return null;
         double v = x.Type switch
         {
@@ -126,7 +129,7 @@ public sealed class IRacingMemory(string mapName = IRacingMemory.MapName) : ITel
         {
             v.ReadArray(start + i * VarHeaderSize, header, 0, VarHeaderSize);
             string name = Encoding.ASCII.GetString(header, 16, 32).TrimEnd('\0');
-            _vars[name] = ((VarType)BitConverter.ToInt32(header, 0), BitConverter.ToInt32(header, 4));
+            _vars[name] = ((VarType)BitConverter.ToInt32(header, 0), BitConverter.ToInt32(header, 4), BitConverter.ToInt32(header, 8));
         }
         _layout = layout;
     }

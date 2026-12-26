@@ -36,6 +36,8 @@ public sealed record CarFrame
     public double? Steering { get; init; }
 
     public FuelInfo Fuel { get; init; } = new();
+    /// <summary>Rangliste, Relative, Wetter und Infoleiste, null = noch nicht berechnet</summary>
+    public Tables? Tables { get; init; }
 }
 
 /// <summary>Tank, Verbrauch je Runde und Renndistanz (Vorlage: fuel_info)</summary>

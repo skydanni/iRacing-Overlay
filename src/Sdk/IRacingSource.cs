@@ -8,9 +8,11 @@ namespace IRacingOverlay.Sdk;
 public sealed class IRacingSource : ICarSource
 {
     private const int PollMs = 5, SearchMs = 1000;
+    private const double TableSeconds = 0.25;
     private static readonly TimeSpan Stale = TimeSpan.FromSeconds(5);
 
     private readonly CarCalculator _calculator;
+    private readonly TableCalculator _tables = new();
     private readonly Action<CarFrame>? _record;
     private readonly CancellationTokenSource _stop = new();
     private readonly Thread _thread;
@@ -46,6 +48,8 @@ public sealed class IRacingSource : ICarSource
         using var memory = new IRacingMemory();
         var clock = Stopwatch.StartNew();
         TimeSpan last = TimeSpan.Zero;
+        Tables? tables = null;
+        double tablesAt = double.NegativeInfinity;
         while (!_stop.IsCancellationRequested)
         {
             int wait = PollMs;
@@ -55,6 +59,13 @@ public sealed class IRacingSource : ICarSource
                     last = clock.Elapsed;
                     _calculator.DeltaRef = _deltaRef;
                     CarFrame frame = _calculator.Update(memory, last.TotalSeconds);
+                    // Beim Mitschreiben alle 2 Sekunden einige Messpunkte in Folge, damit das Python-Original denselben trifft
+                    if (last.TotalSeconds - tablesAt >= TableSeconds || (_record is not null && frame.SessionTime % 2 < 0.1))
+                    {
+                        tables = _tables.Update(memory, _calculator.OwnBest);
+                        tablesAt = last.TotalSeconds;
+                    }
+                    frame = frame with { Tables = tables };
                     _current = frame;
                     _record?.Invoke(frame);
                     break;
@@ -65,7 +76,13 @@ public sealed class IRacingSource : ICarSource
                     wait = SearchMs;
                     break;
                 case IRacingMemory.State.NotRunning:
-                    if (_current is not null) _calculator.Reset();
+                    if (_current is not null)
+                    {
+                        _calculator.Reset();
+                        _tables.Reset();
+                    }
+                    tables = null;
+                    tablesAt = double.NegativeInfinity;
                     _current = null;
                     wait = SearchMs;
                     break;

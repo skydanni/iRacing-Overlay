@@ -36,6 +36,11 @@ public sealed class OverlayManager
         ["fuel"] = () => new FuelPanel(),
         ["input"] = () => new InputPanel(),
         ["laps"] = () => new LapTimesPanel(),
+        ["stand"] = () => new StandingsPanel(),
+        ["rel"] = () => new RelativePanel(),
+        ["weather"] = () => new WeatherPanel(),
+        ["info"] = () => new InfoPanel(),
+        ["setup"] = () => new SetupPanel(),
     };
 
     public static bool IsBuilt(string id) => Panels.ContainsKey(id);
@@ -108,7 +113,9 @@ public sealed class OverlayManager
         bool any = false;
         foreach ((string id, OverlayWindow w) in _windows)
         {
-            bool show = _settings.Active.Overlays[id].On && (_editing || onTrack);
+            // Das Setup gehört in Box und Garage, dort sitzt der Fahrer oft nicht im Auto.
+            bool wanted = id == "setup" ? now?.Tables?.Info.InBox == true : onTrack;
+            bool show = _settings.Active.Overlays[id].On && (_editing || wanted);
             any |= show;
             if (show == w.IsVisible) continue;
             if (show) w.Show(); else w.Hide();
@@ -127,7 +134,7 @@ public sealed class OverlayManager
     private void Draw()
     {
         // Beim Bearbeiten Beispieldaten, wenn gerade keine echten da sind.
-        CarFrame? frame = _source.Read() is { OnTrack: true } live ? live : _editing ? _example.Read() : null;
+        CarFrame? live = _source.Read(), frame = _editing && live is not { OnTrack: true } ? _example.Read() : live;
         if (frame is null) return;
         foreach (OverlayWindow w in _windows.Values)
             if (w.IsVisible) w.Panel.Update(frame);

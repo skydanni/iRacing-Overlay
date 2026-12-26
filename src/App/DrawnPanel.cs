@@ -18,7 +18,7 @@ public abstract class DrawnPanel : OverlayPanel
     private static readonly ConcurrentDictionary<string, Brush> Brushes = new();
     private static readonly ConcurrentDictionary<(string, double), Pen> Pens = new();
 
-    private readonly double _w, _h;
+    private double _w, _h;
     private double _scale = 1, _alpha = 1;
 
     protected DrawnPanel(double width, double height)
@@ -39,6 +39,17 @@ public abstract class DrawnPanel : OverlayPanel
     }
 
     public sealed override double Alpha { set { _alpha = value; InvalidateVisual(); } }
+
+    protected double BaseWidth => _w;
+    protected double BaseHeight => _h;
+
+    /// <summary>Grundgröße an den Inhalt anpassen</summary>
+    protected void Resize(double width, double height)
+    {
+        if (Math.Abs(width - _w) < 0.5 && Math.Abs(height - _h) < 0.5) return;
+        (_w, _h) = (width, height);
+        Scale = _scale;
+    }
 
     /// <summary>In Grundgröße zeichnen, die Vergrößerung ist schon eingestellt.</summary>
     protected abstract void Draw(DrawingContext dc);
@@ -85,11 +96,15 @@ public abstract class DrawnPanel : OverlayPanel
     /// <summary>Text, senkrecht mittig um y.</summary>
     protected void Text(DrawingContext dc, string text, double x, double y, Typeface face, double points, string color, Align align = Align.Center)
     {
-        var ft = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face,
-            points * 96 / 72, Fill(color), VisualTreeHelper.GetDpi(this).PixelsPerDip * _scale);
+        FormattedText ft = Layout(text, face, points, color);
         double w = ft.WidthIncludingTrailingWhitespace;
         dc.DrawText(ft, new Point(align switch { Align.Left => x, Align.Right => x - w, _ => x - w / 2 }, y - ft.Height / 2));
     }
+
+    protected double TextWidth(string text, Typeface face, double points) => Layout(text, face, points, "#ffffff").WidthIncludingTrailingWhitespace;
+
+    private FormattedText Layout(string text, Typeface face, double points, string color) =>
+        new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, points * 96 / 72, Fill(color), VisualTreeHelper.GetDpi(this).PixelsPerDip * _scale);
 
     private static Typeface Face(string family, FontWeight weight, FontStyle? style = null) =>
         new(new FontFamily(family), style ?? FontStyles.Normal, weight, FontStretches.Normal);
@@ -105,8 +120,12 @@ public abstract class ViewPanel<T>(double width, double height, Func<CarFrame, T
         T view = build(frame);
         if (_view is { } old && old.Equals(view)) return;
         _view = view;
+        Fit(view);
         InvalidateVisual();
     }
+
+    /// <summary>Bei Anzeigen mit wechselnder Größe: vor dem Zeichnen anpassen</summary>
+    protected virtual void Fit(T v) { }
 
     protected sealed override void Draw(DrawingContext dc)
     {
