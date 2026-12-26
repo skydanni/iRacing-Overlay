@@ -3,4 +3,5 @@ obj/
 .vs/
 *.user
 messung/
+weitergabe/
 __pycache__/

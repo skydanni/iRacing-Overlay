@@ -1,0 +1,121 @@
+iRACING OVERLAY                                        © 2026 Daniel Gienger
+============================================================================
+
+Anzeigen für iRacing: Delta, Gang, Sprit, Rangliste, Streckenkarte, Radar
+und mehr. Es muss nichts installiert werden.
+
+
+1) ERSTER START
+
+   - Die Datei iRacingOverlay.exe in einen festen Ordner legen,
+     zum Beispiel Dokumente\iRacing Overlay Programm.
+   - Doppelklick auf iRacingOverlay.exe.
+   - Windows warnt beim ersten Mal vielleicht "Der Computer wurde durch
+     Windows geschützt". Dann auf "Weitere Informationen" und
+     "Trotzdem ausführen" klicken. Die Warnung kommt, weil das Programm
+     keine gekaufte Signatur hat.
+   - iRacing im Modus "Randloses Fenster" (Borderless) laufen lassen,
+     nicht im Vollbild. Sonst sind die Anzeigen nicht zu sehen.
+
+   Die Anzeigen erscheinen, sobald du im Auto sitzt. Der Punkt oben links
+   im Fenster wird grün, wenn iRacing verbunden ist.
+   Minimieren: Anzeigen laufen weiter. Schließen mit X: alles wird beendet.
+
+
+2) ANZEIGEN EINRICHTEN  (Seite "Overlays")
+
+   - Schalter links: Anzeige an oder aus.
+   - Größe und Deckkraft: mit den Reglern.
+   - "Optionen": zum Beispiel womit das Delta vergleicht, wie stark der
+     ABS-Eingriff leuchtet, Karte drehen, spiegeln oder neu aufzeichnen.
+   - "Positionen bearbeiten" (pinker Knopf): alle Anzeigen werden sichtbar.
+     Mit der Maus an die gewünschte Stelle ziehen, dann "Fertig".
+
+   An/Aus und Deckkraft merkt sich jedes Profil einzeln.
+   Position, Größe und Optionen gelten für alle Profile.
+
+
+3) PROFILE
+
+   Fertig angelegt sind Training, Quali und Rennen. Du kannst sie
+   umbenennen, kopieren, löschen und neue anlegen.
+   Auf Wunsch wechselt das Profil automatisch mit der Session.
+
+
+4) KEYPAD  (Boxenmenü über den Ziffernblock, anfangs AUS)
+
+   Num Enter   Tanken ja/nein          Num 4   Vorderreifen
+   Num +       mehr Sprit              Num 1   Hinterreifen
+   Num -       weniger Sprit           Num 6   Fast Repair
+   Num 0       alle 4 Reifen           Num 3   Scheibe reinigen
+   Num ,       Trocken / Regen
+
+   - Andere Taste: auf das Tastenfeld klicken und die neue Taste drücken.
+   - Num / * 7 8 bleiben frei, weil iRacing sie oft selbst benutzt.
+   - Die Tasten werden nur abgefangen, solange iRacing läuft.
+   - Nach jedem Druck zeigt die Keypad-Leiste kurz, was im Boxenmenü steht.
+   - Steht dort "(Autofuel an!)", bestimmt iRacing die Spritmenge selbst.
+     Dann Autofuel im Boxenmenü von iRacing ausschalten.
+
+
+5) START
+
+   Manuell       Du startest das Programm selbst.
+   Mit Windows   Startet minimiert bei der Anmeldung.
+   Mit iRacing   Startet, sobald du eine Session öffnest, und beendet sich
+                 danach wieder.
+
+   Vor dem Löschen oder Ersetzen der .exe auf "Manuell" stellen und das
+   Programm schließen.
+   Wird die .exe in einen anderen Ordner verschoben: einmal von dort starten.
+
+
+6) WAS DIE ANZEIGEN BEDEUTEN
+
+   Delta          Grün = schneller, rot = langsamer als deine Bestrunde.
+                  Gibt es ab der zweiten fliegenden Runde.
+   Gang & Tempo   Gang wird gelb kurz vor und rot am Schaltpunkt.
+                  Links TC-Stufe, rechts ABS-Stufe.
+                  Der TC-Eingriff ist geschätzt, iRacing meldet ihn nicht.
+   Sprit          Farbiger Strich im Balken = hier ist der Tank leer.
+                  Grün = reicht bis ins Ziel, rot = nachtanken.
+                  "~" = geschätzte Renndistanz.
+   Standings      Spitze und dein Umfeld. D = Trockenreifen, W = Regen.
+   Relative       3 Autos vor und 3 hinter dir. Nur im Rennen:
+                  Name rot = eine Runde vor dir, blau = eine Runde zurück.
+   Streckenkarte  Du bist der weiße Kreis. "BOX" = hier kommst du nach einem
+                  Boxenstopp ungefähr wieder heraus. Eine neue Strecke zeichnet
+                  das Programm bei deiner ersten sauberen Runde selbst auf.
+   Radar          Erscheint, wenn ein Auto 12 m oder näher ist. iRacing meldet
+                  nur links oder rechts, keinen seitlichen Abstand.
+                  Bitte trotzdem in den Spiegel schauen.
+   Flagge         Zeigt die Flagge, die gerade für dich gilt.
+   Vorfall        Warnt vor langsamen oder abgeflogenen Autos bis 800 m
+                  vor dir.
+   Lap Times      Laufende Runde, Bestrunde, hochgerechnete Zeit.
+   Wetter         Streckenzustand und Regenrisiko der Session.
+   Setup          Nur in der Box sichtbar.
+
+
+7) ALLGEMEIN
+
+   - Einstellungen des alten Overlays übernehmen: Datei wählen, die im Ordner
+     des alten Overlays liegt (iRacing_Overlay_config.json oder
+     iRacing_Overlay_Keypad_config.json). Mit "Rückgängig" geht es zurück.
+     Altes und neues Overlay nicht gleichzeitig laufen lassen.
+   - Herstellerlogos: eigene Bilder wie bmw.png oder porsche.png in den Ordner
+     legen. Ohne Bild steht ein Kürzel da.
+   - Diagnose-Log: einschalten, wenn etwas nicht klappt.
+
+
+WO LIEGT WAS?
+
+   Einstellungen und Log       %APPDATA%\iRacing Overlay
+   Karten, Bestrunden, Logos   Dokumente\iRacing Overlay
+
+   Entfernen: unter "Start" auf "Manuell" stellen, Programm schließen,
+   dann die .exe und bei Bedarf die beiden Ordner löschen.
+
+
+Dieses Programm ist privat entwickelt und gehört nicht zu iRacing.
+Es enthält .NET von Microsoft (MIT-Lizenz).

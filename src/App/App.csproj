@@ -7,6 +7,11 @@
     <RootNamespace>IRacingOverlay.App</RootNamespace>
     <AssemblyName>iRacingOverlay</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <AssemblyTitle>iRacing Overlay</AssemblyTitle>
+    <Product>iRacing Overlay</Product>
+    <Company>Daniel Gienger</Company>
+    <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Core\Core.csproj" />
