@@ -14,6 +14,7 @@ public sealed class IRacingSource : ICarSource
     private readonly CarCalculator _calculator;
     private readonly TableCalculator _tables = new();
     private readonly Action<CarFrame>? _record;
+    private readonly string _mapName;
     private readonly CancellationTokenSource _stop = new();
     private readonly Thread _thread;
     private volatile CarFrame? _current;
@@ -24,9 +25,11 @@ public sealed class IRacingSource : ICarSource
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents", "iRacing Overlay", "bestrunden");
 
     /// <param name="referenceFolder">null = Bestrunden weder lesen noch schreiben</param>
+    /// <param name="mapName">nur für Tests: anderer Speicherbereich</param>
     /// <param name="record">bekommt jeden Messpunkt, wird im Lese-Thread aufgerufen</param>
-    public IRacingSource(string? referenceFolder, Action<CarFrame>? record = null)
+    public IRacingSource(string? referenceFolder, Action<CarFrame>? record = null, string mapName = IRacingMemory.MapName)
     {
+        _mapName = mapName;
         _record = record;
         _calculator = new CarCalculator(referenceFolder);
         _thread = new Thread(Loop) { IsBackground = true, Name = "iRacing" };
@@ -45,7 +48,7 @@ public sealed class IRacingSource : ICarSource
 
     private void Loop()
     {
-        using var memory = new IRacingMemory();
+        using var memory = new IRacingMemory(_mapName);
         var clock = Stopwatch.StartNew();
         TimeSpan last = TimeSpan.Zero;
         Tables? tables = null;

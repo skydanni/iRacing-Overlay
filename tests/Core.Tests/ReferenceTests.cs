@@ -183,6 +183,17 @@ public class ReferenceTests
     }
 
     [Fact]
+    public void AbstandZumAutoDirektDaneben()
+    {
+        SessionNode session = SessionNode.Parse("DriverInfo:\n DriverCarEstLapTime: 120\n Drivers:\n - CarIdx: 0\n   LicString: WC 3.47\n - CarIdx: 1\n - CarIdx: 2\n");
+        // Auto 1 steht knapp hinter dem Fahrer, seine geschätzte Zeit ist aber minimal größer. Auto 2 ist schon über die Ziellinie.
+        JsonElement cars = JsonDocument.Parse("""{"CarIdxLapDistPct":[0.95,0.9499,0.05],"CarIdxEstTime":[114,114.1,6],"CarIdxTrackSurface":[1,1,3],"CarIdxLapCompleted":[3,3,4]}""").RootElement;
+        Tables t = new TableCalculator().Update(new Fake(cars, JsonDocument.Parse("""{"PlayerCarIdx":0,"SessionNum":0}""").RootElement, session), null);
+        Assert.Equal(["+12.0", "—", "+0.1"], t.Relative.Rows.Select(r => r.GapText));
+        Assert.Equal("WC 3.47", t.Relative.Rows[1].License.Text);
+    }
+
+    [Fact]
     public void InfozeilenUndNamen()
     {
         foreach (JsonElement r in Load("infozeilen.jsonl"))

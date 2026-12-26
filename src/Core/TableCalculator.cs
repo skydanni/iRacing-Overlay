@@ -43,7 +43,7 @@ public sealed class TableCalculator
         public string Number => Data["CarNumber"].Text ?? "";
         public string Name => Data["UserName"].Text ?? "";
         public int Rating => (int)(Data["IRating"].Number ?? 0);
-        public License License => new((Data["LicString"].Text ?? "") is { Length: > 6 } s ? s[..6] : Data["LicString"].Text ?? "",
+        public License License => new((Data["LicString"].Text ?? "") is { Length: > 7 } s ? s[..7] : Data["LicString"].Text ?? "",      // "WC 3.47", die Vorlage schnitt nach 6 ab
             Palette.From(Data["LicColor"].Text, License.Unknown), Rating);
 
         public int? Lap { get; init; }
@@ -161,8 +161,10 @@ public sealed class TableCalculator
             double ahead = p - mine + 0.5;
             ahead = ahead - Math.Floor(ahead) - 0.5;        // + = vor dem Fahrer auf der Strecke
             double gap = (t.Get("CarIdxEstTime", d.Index) ?? 0) - myTime;
-            if (ahead > 0 && gap < 0) gap += lapTime;
-            else if (ahead < 0 && gap > 0) gap -= lapTime;
+            // Liegt die Ziellinie dazwischen, eine Runde ausgleichen. Die Vorlage entschied das am Vorzeichen des Abstands
+            // und zeigte bei Autos direkt daneben (z. B. in der Box) manchmal eine ganze Runde.
+            if (p - mine < -0.5) gap += lapTime;
+            else if (p - mine > 0.5) gap -= lapTime;
             near.Add((ahead, gap, d));
         }
         near = [.. near.OrderByDescending(n => n.Ahead)];
