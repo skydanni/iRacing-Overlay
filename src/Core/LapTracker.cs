@@ -77,12 +77,7 @@ public sealed class LapTracker
     {
         if (OutLap || _refPos is null || _refTime is null || LapStart is null || _samples.Count == 0) return (null, 0);
         (double pct, double time) = _samples[^1];
-        int i = _refPos.BinarySearch(pct);
-        if (i < 0) i = ~i;
-        else while (i > 0 && _refPos[i - 1] == pct) i--;    // bei gleichen Werten der erste, wie bisect_left
-        i = Math.Min(Math.Max(i, 1), _refPos.Count - 1);
-        double p0 = _refPos[i - 1], p1 = _refPos[i], t0 = _refTime[i - 1], t1 = _refTime[i];
-        double reference = t0 + (t1 - t0) * (pct - p0) / (p1 - p0 is var d && d != 0 ? d : 1e-9);
+        double reference = Between(_refPos, _refTime, pct);
         if (official > 0 && Best > 0 && official < Best - 0.005) reference *= official.Value / Best.Value;
 
         double delta = time - reference;
@@ -92,6 +87,24 @@ public sealed class LapTracker
         if (_history.Count > 2 && _history[^1].Now - _history[0].Now is > 0.2 and var span)
             trend = (_history[^1].Delta - _history[0].Delta) / span;
         return (delta, trend);
+    }
+
+    /// <summary>Zeit in der Bestrunde bis zu einer Streckenposition, null = noch keine Bestrunde (Vorlage: ref_time)</summary>
+    public double? TimeAt(double position) => _refPos is null || _refTime is null || Best is null ? null : Between(_refPos, _refTime, position);
+
+    /// <summary>Streckenposition zu einer Zeit der Bestrunde, auch vor der Ziellinie (Vorlage: pct_at_time)</summary>
+    public double? PositionAt(double time) => _refPos is null || _refTime is null || Best is not { } best ? null
+        : Between(_refTime, _refPos, time - Math.Floor(time / best) * best);
+
+    /// <summary>Wert zu x zwischen zwei Stützstellen</summary>
+    private static double Between(List<double> xs, List<double> ys, double x)
+    {
+        int i = xs.BinarySearch(x);
+        if (i < 0) i = ~i;
+        else while (i > 0 && xs[i - 1] == x) i--;       // bei gleichen Werten der erste, wie bisect_left
+        i = Math.Min(Math.Max(i, 1), xs.Count - 1);
+        double x0 = xs[i - 1], x1 = xs[i];
+        return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - x0) / (x1 - x0 is var d && d != 0 ? d : 1e-9);
     }
 
     private sealed record RefLap(List<double> p, List<double> t, double? best);     // Dateiformat der Vorlage

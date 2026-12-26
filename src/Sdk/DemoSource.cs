@@ -10,6 +10,10 @@ public interface ICarSource : IDisposable
     CarFrame? Read();
     /// <summary>own, optimal oder session</summary>
     string DeltaRef { set; }
+    /// <summary>Fester Zeitverlust eines Boxenstopps in Sekunden, 0 = automatisch</summary>
+    int PitLoss { set; }
+    /// <summary>Streckenkarte in der nächsten sauberen Runde neu aufzeichnen</summary>
+    void RecordTrackAgain();
 }
 
 /// <summary>Demo-Daten mit denselben Formeln wie Source.snapshot im Python-Skript.</summary>
@@ -17,16 +21,59 @@ public sealed class DemoSource : ICarSource
 {
     private readonly long _start = Stopwatch.GetTimestamp();
     private string _deltaRef = "own";
+    private int _pitLoss;
     private Tables? _tables;
     private double _tablesAt;
 
     public string DeltaRef { set => _deltaRef = value; }
+    public int PitLoss { set => _pitLoss = value; }
+    public void RecordTrackAgain() { }
 
     public CarFrame Read()
     {
         double t = Stopwatch.GetElapsedTime(_start).TotalSeconds;
         if (_tables is null || t - _tablesAt >= 0.25) (_tables, _tablesAt) = (TablesAt(t), t);
-        return At(t) with { DeltaRef = _deltaRef, Tables = _tables };
+        return At(t) with { DeltaRef = _deltaRef, Tables = _tables, Around = AroundAt(t, _pitLoss) };
+    }
+
+    /// <summary>Beispiel zum Verschieben: Auch Radar, Flagge und Vorfall haben immer etwas zu zeigen.</summary>
+    public CarFrame Example()
+    {
+        CarFrame f = Read();
+        Surroundings a = f.Around!;
+        return f with { Around = a with { Flag = a.Flag ?? new("YELLOW", true), Incident = a.Incident ?? AroundAt(5).Incident } };
+    }
+
+    /// <summary>Erfundene Teststrecke (Vorlage: demo_track)</summary>
+    private static readonly MapPoint[] Track = [.. Enumerable.Range(0, TrackMapper.Points).Select(k =>
+    {
+        double a = 2 * Math.PI * k / TrackMapper.Points, r = 1 + 0.35 * Math.Sin(2 * a) + 0.15 * Math.Cos(3 * a);
+        return new MapPoint(r * Math.Cos(a) * 1.6, r * Math.Sin(a));
+    })];
+
+    /// <summary>Karte, Radar, Flagge und Vorfall (Vorlage: Demo-Zweige von trackmap, radar, flags, incident)</summary>
+    public static Surroundings AroundAt(double t, int pitLoss = 0)
+    {
+        static double Wrap(double v) => v - Math.Floor(v);
+        TrackCar[] cars = [.. Enumerable.Range(0, 14).Select(i => new TrackCar(Wrap(0.11 * i + t / 90 * (1 - 0.01 * i)), i + 1, i == 5, new[] { "#e5534b", "#539bf5", "#d4a72c" }[i % 3]))];
+        double me = cars[5].At, loss = pitLoss > 0 ? pitLoss : 24;
+        var track = new TrackView
+        {
+            Shape = Track, Cars = cars, Box = (Wrap(me - (loss + 2) / 90), Wrap(me - (loss - 2) / 90)), Loss = loss, Split = pitLoss > 0 ? null : (20, 4),
+        };
+
+        double ahead = 9 * Math.Sin(t * 0.5);
+        bool red = Math.Abs(ahead) < 3, side = Math.Abs(ahead) < 6;
+        string near = red ? Radar.Red : Radar.Yellow;
+        var radar = new Radar(null, side ? near : null, [new(side ? 2 : 1, side ? Math.Clamp(ahead, -4, 4) : ahead, near), new(1, -11 + 2 * Math.Sin(t), Radar.Grey)]);
+
+        string? flag = new[] { "GREEN", "YELLOW", "BLUE", "CHECKERED", "REPAIR", null }[(int)(t / 3) % 6];
+        double since = t % 24, my = Wrap(t / 90), distance = Math.Max(15, 520 - since * 28);
+        return new(track, radar, flag is null ? null : new(flag, flag is "YELLOW" or "BLUE" or "CHECKERED"), since > 18 ? null : new()
+        {
+            Place = 9, Number = "33", Name = "M. Weber", Class = "GT3", Distance = distance, Status = "OFF TRACK", Material = "GRAVEL", Duration = since,
+            Mine = my, His = Wrap(my + distance / 4000), TrackLength = 4000,
+        });
     }
 
     CarFrame? ICarSource.Read() => Read();

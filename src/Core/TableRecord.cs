@@ -6,6 +6,21 @@ public static class TableRecord
     /// <summary>Das Original schneidet nach 6 Zeichen ab.</summary>
     private static string Short(License l) => l.Text.Length > 6 ? l.Text[..6] : l.Text;
 
+    public static object? Of(Surroundings? s) => s is null ? null : new
+    {
+        map = s.Track is { Shape: null } ? new { msg = s.Track.Message } : (object)new
+        {
+            cars = s.Track.Cars.OrderBy(c => c.At).Select(c => new object?[] { c.At, c.Place, c.Me, c.Color }), multi = s.Track.Multiclass,
+            pit = s.Track.Box is { } b ? new[] { b.From, b.To } : null, loss = s.Track.Loss, split = s.Track.Split is { } p ? new[] { p.Lane, p.Service } : null,
+        },
+        radar = s.Radar is not { } r ? null : new object?[] { r.Left, r.Right, r.Cars.Select(c => new object[] { c.Lane, c.Ahead, c.Color }) },
+        flag = s.Flag is not { } f ? null : new object[] { f.Name, f.Waving },
+        inc = s.Incident is not { } i ? null : new object?[]
+        {
+            i.Place, i.Number, i.Name, i.Class, i.Distance, i.Status, i.Material, i.Duration, i.Mine, i.His, i.TrackLength,
+        },
+    };
+
     public static object? Of(Tables? t) => t is null ? null : new
     {
         stand = t.Standings is not { } s ? null : new

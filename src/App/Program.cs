@@ -12,6 +12,7 @@ namespace IRacingOverlay.App;
 /// --einstellungen DATEI andere Einstellungsdatei (zum Testen)
 /// --mitschreiben DATEI  jeden Messpunkt aus iRacing mitschreiben (für tests/testfahrt.py)
 /// --bestrunden ORDNER   anderer Ordner für Bestrunden (zum Testen)
+/// --karten ORDNER       anderer Ordner für Streckenkarten (zum Testen)
 /// Prüfhilfen, die sich sofort wieder beenden:
 /// --bild ORDNER         Bilder aller fertigen Anzeigen
 /// --bild-config DATEI   Bild des Config-Fensters, mit --optionen aufgeklappt
@@ -44,7 +45,7 @@ public static class Program
         using ICarSource source = args.Contains("--demo")
             ? new DemoSource()
             : new IRacingSource(After(args, "--bestrunden") ?? IRacingSource.ReferenceFolder,
-                recording is null ? null : f => DevTools.Record(recording, f));
+                recording is null ? null : f => DevTools.Record(recording, f), mapFolder: After(args, "--karten") ?? IRacingSource.MapFolder);
         Run(app, source, new SettingsStore(After(args, "--einstellungen") ?? SettingsStore.DefaultPath));
     }
 
@@ -85,6 +86,7 @@ public static class Program
             if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
             window.Activate();
         }
+        window.TrackAgainRequested += overlays.RecordTrackAgain;
         window.EditRequested += () =>
         {
             if (bar is not null) { StopEditing(); return; }

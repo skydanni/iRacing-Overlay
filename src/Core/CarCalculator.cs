@@ -14,18 +14,24 @@ public interface ITelemetry
 
 /// <summary>Macht aus Rohwerten die Fahrzeugwerte für die Anzeigen (Vorlage: Source.snapshot).
 /// Muss bei jedem neuen Messpunkt aufgerufen werden, auch wenn gerade nichts angezeigt wird.</summary>
-public sealed class CarCalculator(string? referenceFolder)
+/// <param name="mapFolder">Streckenkarten, null = weder lesen noch schreiben</param>
+public sealed class CarCalculator(string? referenceFolder, string? mapFolder = null)
 {
     private const int LimiterBit = 0x10;
     private readonly LapTracker _laps = new();
     private readonly FuelTracker _fuel = new();
     private readonly TcDetector _tc = new();
     private string? _session;
+    private SessionNode? _track;
     private double? _shownDelta;
     private double _lastNow;
 
     /// <summary>own, optimal oder session</summary>
     public string DeltaRef { get; set; } = "own";
+
+    public LapTracker Laps => _laps;
+    public TrackMapper Mapper { get; } = new(mapFolder);
+    public PitLoss PitLoss { get; } = new();
 
     /// <summary>Selbst gemessene Bestzeit</summary>
     public double? OwnBest => _laps.Best;
@@ -35,6 +41,7 @@ public sealed class CarCalculator(string? referenceFolder)
     {
         _laps.Reset();
         _fuel.Reset();
+        Mapper.Reset();
         _session = null;
         _shownDelta = null;
     }
@@ -49,6 +56,9 @@ public sealed class CarCalculator(string? referenceFolder)
         double? pct = t.Get("LapDistPct"), st = t.Get("SessionTime"), fuel = t.Get("FuelLevel");
         bool? crossed = _laps.Update(pct, st, pit);
         _fuel.Update(crossed, fuel, st);
+        if (!ReferenceEquals(info, _track)) Mapper.SetTrack((_track = info)["WeekendInfo"]);
+        Mapper.Update(crossed, pct, st, t.Get("VelocityX"), t.Get("VelocityY"), t.Get("Yaw"), pit);
+        PitLoss.Update(Is(t, "OnPitRoad"), Is(t, "PlayerCarInPitStall"), pct, st, fuel, t.Get("PitSvFlags"), _laps);
 
         string reference = DeltaRef;
         double? delta, best;

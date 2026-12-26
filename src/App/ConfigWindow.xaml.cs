@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 
 namespace IRacingOverlay.App;
@@ -6,6 +7,7 @@ namespace IRacingOverlay.App;
 public partial class ConfigWindow : Window
 {
     public event Action? EditRequested;
+    public event Action? TrackAgainRequested;
 
     public ConfigWindow(ConfigModel model)
     {
@@ -24,6 +26,13 @@ public partial class ConfigWindow : Window
 
     private void OnMaximize(object sender, RoutedEventArgs e) =>
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void OnTrackAgain(object sender, RoutedEventArgs e)
+    {
+        TrackAgainRequested?.Invoke();
+        ((Button)sender).Content = "Wird neu aufgezeichnet";
+        ((Button)sender).IsEnabled = false;
+    }
 
     private void OnEdit(object sender, RoutedEventArgs e) => EditRequested?.Invoke();
 }

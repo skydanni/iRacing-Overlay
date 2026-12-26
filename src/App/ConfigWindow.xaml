@@ -133,8 +133,8 @@
                         </DockPanel>
                         <DockPanel Margin="0,5" LastChildFill="False">
                           <TextBlock Text="Strecke" Width="178" VerticalAlignment="Center"/>
-                          <Button Style="{StaticResource Btn}" Content="Neu aufzeichnen" Padding="12,4,12,6" IsEnabled="False"/>
-                          <TextBlock Text="folgt mit der Streckenkarte" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="12,0"/>
+                          <Button Style="{StaticResource Btn}" Content="Neu aufzeichnen" Padding="12,4,12,6" Click="OnTrackAgain"/>
+                          <TextBlock Text="Danach eine saubere Runde fahren. Bis dahin bleibt die alte Karte gespeichert." Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="12,0"/>
                         </DockPanel>
                       </StackPanel>
                     </StackPanel>

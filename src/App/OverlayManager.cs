@@ -41,6 +41,10 @@ public sealed class OverlayManager
         ["weather"] = () => new WeatherPanel(),
         ["info"] = () => new InfoPanel(),
         ["setup"] = () => new SetupPanel(),
+        ["track"] = () => new TrackPanel(),
+        ["radar"] = () => new RadarPanel(),
+        ["flag"] = () => new FlagPanel(),
+        ["inc"] = () => new IncidentPanel(),
     };
 
     public static bool IsBuilt(string id) => Panels.ContainsKey(id);
@@ -75,13 +79,19 @@ public sealed class OverlayManager
     /// <summary>Größe, Deckkraft und An/Aus einer Anzeige übernehmen.</summary>
     public void Apply(string id)
     {
-        _source.DeltaRef = _example.DeltaRef = _settings.Options.DeltaRef;
+        OverlayOptions o = _settings.Options;
+        _source.DeltaRef = _example.DeltaRef = o.DeltaRef;
+        _source.PitLoss = _example.PitLoss = o.PitLoss;
+        if (id == "track" && _windows["inc"].Panel is IncidentPanel cut) cut.Flip = o.MapFlip;      // Ausschnitt so herum wie die Karte
         if (!_windows.TryGetValue(id, out OverlayWindow? w)) return;
         w.Panel.Scale = _settings.Layout[id].Scale / 100.0;
         if (w.Panel is GearPanel gear) gear.AbsStrength = _settings.Options.AbsStrength / 100.0;
+        if (w.Panel is TrackPanel map) (map.Rotation, map.Flip) = (o.MapRotation, o.MapFlip);
         w.Panel.Alpha = _settings.Active.Overlays[id].Opacity / 100.0;
         UpdateVisibility();
     }
+
+    public void RecordTrackAgain() => _source.RecordTrackAgain();
 
     public bool Editing
     {
@@ -109,18 +119,34 @@ public sealed class OverlayManager
     {
         CarFrame? now = _source.Read();
         Checked?.Invoke(now is not null);
-        bool onTrack = now is { OnTrack: true };
         bool any = false;
         foreach ((string id, OverlayWindow w) in _windows)
         {
-            // Das Setup gehört in Box und Garage, dort sitzt der Fahrer oft nicht im Auto.
-            bool wanted = id == "setup" ? now?.Tables?.Info.InBox == true : onTrack;
-            bool show = _settings.Active.Overlays[id].On && (_editing || wanted);
-            any |= show;
-            if (show == w.IsVisible) continue;
-            if (show) w.Show(); else w.Hide();
+            bool on = _settings.Active.Overlays[id].On;
+            Show(w, on && (_editing || Wanted(id, now)));
+            // Wer nur bei Bedarf erscheint, muss sofort kommen. Deshalb läuft der Takt weiter, solange der Fahrer im Auto sitzt.
+            any |= w.IsVisible || (on && OnDemand(id) && now is { OnTrack: true });
         }
         SetDrawing(any);
+    }
+
+    private static bool OnDemand(string id) => id is "radar" or "flag" or "inc";
+
+    /// <summary>Hat die Anzeige gerade etwas zu zeigen?</summary>
+    private static bool Wanted(string id, CarFrame? f) => id switch
+    {
+        // Das Setup gehört in Box und Garage, dort sitzt der Fahrer oft nicht im Auto.
+        "setup" => f?.Tables?.Info.InBox == true,
+        "radar" => f is { OnTrack: true, Around.Radar: not null },
+        "flag" => f is { OnTrack: true, Around.Flag: not null },
+        "inc" => f is { OnTrack: true, Around.Incident: not null },
+        _ => f is { OnTrack: true },
+    };
+
+    private static void Show(OverlayWindow w, bool show)
+    {
+        if (show == w.IsVisible) return;
+        if (show) w.Show(); else w.Hide();
     }
 
     /// <summary>Der Zeichentakt läuft nur, wenn etwas zu sehen ist. Sonst würde das Programm im Leerlauf rechnen.</summary>
@@ -134,9 +160,18 @@ public sealed class OverlayManager
     private void Draw()
     {
         // Beim Bearbeiten Beispieldaten, wenn gerade keine echten da sind.
-        CarFrame? live = _source.Read(), frame = _editing && live is not { OnTrack: true } ? _example.Read() : live;
-        if (frame is null) return;
-        foreach (OverlayWindow w in _windows.Values)
-            if (w.IsVisible) w.Panel.Update(frame);
+        CarFrame? live = _source.Read(), example = _editing ? _example.Example() : null;
+        foreach ((string id, OverlayWindow w) in _windows)
+        {
+            bool wanted = Wanted(id, live);
+            CarFrame? frame = _editing && (live is not { OnTrack: true } || (OnDemand(id) && !wanted)) ? example : live;
+            if (OnDemand(id) && !_editing)
+            {
+                bool show = wanted && _settings.Active.Overlays[id].On;
+                if (show && !w.IsVisible) w.Panel.Update(live!);        // nicht kurz das letzte Bild von vorhin zeigen
+                Show(w, show);
+            }
+            if (w.IsVisible && frame is not null) w.Panel.Update(frame);
+        }
     }
 }

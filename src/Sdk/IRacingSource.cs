@@ -13,30 +13,40 @@ public sealed class IRacingSource : ICarSource
 
     private readonly CarCalculator _calculator;
     private readonly TableCalculator _tables = new();
+    private readonly SurroundingsCalculator _around = new();
     private readonly Action<CarFrame>? _record;
     private readonly string _mapName;
     private readonly CancellationTokenSource _stop = new();
     private readonly Thread _thread;
     private volatile CarFrame? _current;
     private volatile string _deltaRef = "own";
+    private volatile int _pitLoss;
+    private volatile bool _mapAgain;
 
     /// <summary>Ordner der Bestrunden, gemeinsam mit dem Python-Overlay</summary>
-    public static string ReferenceFolder => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents", "iRacing Overlay", "bestrunden");
+    public static string ReferenceFolder => Shared("bestrunden");
+    /// <summary>Ordner der Streckenkarten, gemeinsam mit dem Python-Overlay</summary>
+    public static string MapFolder => Shared("maps");
+
+    private static string Shared(string name) => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents", "iRacing Overlay", name);
 
     /// <param name="referenceFolder">null = Bestrunden weder lesen noch schreiben</param>
     /// <param name="mapName">nur für Tests: anderer Speicherbereich</param>
+    /// <param name="mapFolder">null = Streckenkarten weder lesen noch schreiben</param>
     /// <param name="record">bekommt jeden Messpunkt, wird im Lese-Thread aufgerufen</param>
-    public IRacingSource(string? referenceFolder, Action<CarFrame>? record = null, string mapName = IRacingMemory.MapName)
+    public IRacingSource(string? referenceFolder, Action<CarFrame>? record = null, string mapName = IRacingMemory.MapName, string? mapFolder = null)
     {
         _mapName = mapName;
         _record = record;
-        _calculator = new CarCalculator(referenceFolder);
+        _calculator = new CarCalculator(referenceFolder, mapFolder);
         _thread = new Thread(Loop) { IsBackground = true, Name = "iRacing" };
         _thread.Start();
     }
 
     public string DeltaRef { set => _deltaRef = value; }
+    public int PitLoss { set => _pitLoss = value; }
+    public void RecordTrackAgain() => _mapAgain = true;
 
     public CarFrame? Read() => _current;
 
@@ -61,6 +71,12 @@ public sealed class IRacingSource : ICarSource
                 case IRacingMemory.State.NewData:
                     last = clock.Elapsed;
                     _calculator.DeltaRef = _deltaRef;
+                    _around.PitLoss = _pitLoss;
+                    if (_mapAgain)
+                    {
+                        _mapAgain = false;
+                        _calculator.Mapper.Again();
+                    }
                     CarFrame frame = _calculator.Update(memory, last.TotalSeconds);
                     // Beim Mitschreiben alle 2 Sekunden einige Messpunkte in Folge, damit das Python-Original denselben trifft
                     if (last.TotalSeconds - tablesAt >= TableSeconds || (_record is not null && frame.SessionTime % 2 < 0.1))
@@ -68,7 +84,7 @@ public sealed class IRacingSource : ICarSource
                         tables = _tables.Update(memory, _calculator.OwnBest);
                         tablesAt = last.TotalSeconds;
                     }
-                    frame = frame with { Tables = tables };
+                    frame = frame with { Tables = tables, Around = _around.Update(memory, _calculator, tables, last.TotalSeconds) };
                     _current = frame;
                     _record?.Invoke(frame);
                     break;
@@ -83,6 +99,7 @@ public sealed class IRacingSource : ICarSource
                     {
                         _calculator.Reset();
                         _tables.Reset();
+                        _around.Reset();
                     }
                     tables = null;
                     tablesAt = double.NegativeInfinity;

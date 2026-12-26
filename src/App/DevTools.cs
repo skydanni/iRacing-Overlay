@@ -23,7 +23,7 @@ internal static class DevTools
             panel.Scale = 1.5;
             if (panel is InputPanel input)
                 for (double t = 5; t < 10.2; t += 1 / 60.0) input.Update(DemoSource.At(t), t);
-            else panel.Update(DemoSource.At(10.2) with { Tables = DemoSource.TablesAt(10.2) });
+            else panel.Update(DemoSource.At(10.2) with { Tables = DemoSource.TablesAt(10.2), Around = DemoSource.AroundAt(10.2) });
             SavePng(panel, panel.Width, panel.Height, 1, Path.Combine(folder, info.Id + ".png"));
         }
     }
@@ -55,6 +55,7 @@ internal static class DevTools
                 thr = f.Throttle, brk = f.Brake, steer = f.Steering, pit = f.Pit, limiter = f.Limiter, outlap = f.OutLap,
                 delta = f.RawDelta, best = f.Best, lap_cur = f.LapTime, fuel = f.Fuel.Liters, f_cur = f.Fuel.Current, f_avg = f.Fuel.Average,
                 f_last = f.Fuel.Last, lap_prog = f.Fuel.Progress, race_laps = f.Fuel.RaceLaps, race_est = f.Fuel.Estimated,
+                um = ReferenceEquals(f.Tables, s_recorded) || f.SessionTime % 2 >= 0.1 ? null : TableRecord.Of(f.Around),
                 tab = ReferenceEquals(f.Tables, s_recorded) || f.SessionTime % 2 >= 0.1 ? null : TableRecord.Of(f.Tables),
             }));
             s_recorded = f.Tables;

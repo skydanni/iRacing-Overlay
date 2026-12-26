@@ -183,6 +183,60 @@ public class ReferenceTests
     }
 
     [Fact]
+    public void KarteRadarFlaggeUndVorfall()
+    {
+        int radars = 0, incidents = 0, maps = 0;
+        foreach (JsonElement r in Load("umfeld.jsonl"))
+        {
+            SessionNode session = SessionNode.Parse(r.GetProperty("yaml").GetString()!);
+            var car = new CarCalculator(null);
+            var tables = new TableCalculator();
+            var around = new SurroundingsCalculator { PitLoss = r.GetProperty("loss").GetInt32() };
+            foreach (JsonElement s in r.GetProperty("steps").EnumerateArray())
+            {
+                var t = new Fake(s.GetProperty("arrays"), s.GetProperty("values"), session);
+                double now = t.Get("SessionTime")!.Value;
+                car.Update(t, now);
+                Surroundings a = around.Update(t, car, tables.Update(t, car.OwnBest), now);
+                SameJson(s.GetProperty("um"), JsonSerializer.SerializeToElement(TableRecord.Of(a)), $"st={now}");
+                if (a.Radar is not null) radars++;
+                if (a.Incident is not null) incidents++;
+                if (a.Track.Shape is not null) maps++;
+            }
+            JsonElement[] points = r.GetProperty("pts").ValueKind == JsonValueKind.Null ? [] : [.. r.GetProperty("pts").EnumerateArray()];
+            Assert.Equal(points.Length, car.Mapper.Shape?.Count ?? 0);
+            for (int i = 0; i < points.Length; i++)
+                Assert.True(Math.Abs(points[i][0].GetDouble() - car.Mapper.Shape![i].X) < 0.011 && Math.Abs(points[i][1].GetDouble() - car.Mapper.Shape[i].Y) < 0.011, $"Kartenpunkt {i}");
+        }
+        Assert.True(radars > 200 && incidents > 200 && maps > 1000, $"zu wenig verglichen: {radars} Radar, {incidents} Vorfall, {maps} Karte");
+    }
+
+    [Fact]
+    public void KarteBleibtErhaltenBisDieNeueFertigIst()
+    {
+        string folder = Directory.CreateTempSubdirectory("karten").FullName;
+        try
+        {
+            // Zahlen ohne Nachkommastellen und Dateiname wie beim Python-Overlay
+            File.WriteAllText(Path.Combine(folder, "596_Full_Course.json"), "{\"pts\": [" + string.Join(", ", Enumerable.Range(0, 600).Select(i => $"[{i}, -{i}.5]")) + "]}");
+            SessionNode weekend = SessionNode.Parse("WeekendInfo:\n TrackID: 596\n TrackConfigName: Full Course\n")["WeekendInfo"];
+            var map = new TrackMapper(folder);
+            map.SetTrack(weekend);
+            Assert.Equal(new MapPoint(7, -7.5), map.Shape![7]);
+            map.Again();
+            Assert.Null(map.Shape);
+            var next = new TrackMapper(folder);
+            next.SetTrack(weekend);
+            Assert.Equal(600, next.Shape!.Count);
+
+            File.WriteAllText(Path.Combine(folder, "1_x.json"), "{\"pts\": [[1");
+            map.SetTrack(SessionNode.Parse("TrackID: 1\nTrackName: x\n"));
+            Assert.Null(map.Shape);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
     public void AbstandZumAutoDirektDaneben()
     {
         SessionNode session = SessionNode.Parse("DriverInfo:\n DriverCarEstLapTime: 120\n Drivers:\n - CarIdx: 0\n   LicString: WC 3.47\n - CarIdx: 1\n - CarIdx: 2\n");

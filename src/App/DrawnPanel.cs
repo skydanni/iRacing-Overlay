@@ -20,6 +20,8 @@ public abstract class DrawnPanel : OverlayPanel
 
     private double _w, _h;
     private double _scale = 1, _alpha = 1;
+    private readonly Dictionary<(string, Typeface, double, string), FormattedText> _texts = [];
+    private double _textScale;
 
     protected DrawnPanel(double width, double height)
     {
@@ -103,8 +105,18 @@ public abstract class DrawnPanel : OverlayPanel
 
     protected double TextWidth(string text, Typeface face, double points) => Layout(text, face, points, "#ffffff").WidthIncludingTrailingWhitespace;
 
-    private FormattedText Layout(string text, Typeface face, double points, string color) =>
-        new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, points * 96 / 72, Fill(color), VisualTreeHelper.GetDpi(this).PixelsPerDip * _scale);
+    /// <summary>Text setzen. Fertige Texte werden behalten, denn die meisten ändern sich von Bild zu Bild nicht.</summary>
+    private FormattedText Layout(string text, Typeface face, double points, string color)
+    {
+        double scale = VisualTreeHelper.GetDpi(this).PixelsPerDip * _scale;
+        if (scale != _textScale || _texts.Count > 400)
+        {
+            _texts.Clear();
+            _textScale = scale;
+        }
+        if (_texts.TryGetValue((text, face, points, color), out FormattedText? known)) return known;
+        return _texts[(text, face, points, color)] = new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, points * 96 / 72, Fill(color), scale);
+    }
 
     private static Typeface Face(string family, FontWeight weight, FontStyle? style = null) =>
         new(new FontFamily(family), style ?? FontStyles.Normal, weight, FontStretches.Normal);
