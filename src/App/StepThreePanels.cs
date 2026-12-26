@@ -83,7 +83,8 @@ public sealed class FuelPanel() : ViewPanel<FuelView>(W, H, f => FuelView.From(f
     }
 }
 
-/// <summary>Aktuelle, beste und hochgerechnete Rundenzeit, so hoch wie Sprit (Vorlage: LapTimesPanel)</summary>
+/// <summary>Aktuelle, beste und hochgerechnete Rundenzeit, so hoch wie Sprit (Vorlage: LapTimesPanel).
+/// Auf Wunsch von Daniel senkrechte Balken statt Schrägstrichen und kein roter Punkt.</summary>
 public sealed class LapTimesPanel() : ViewPanel<LapTimesView>(W, H, LapTimesView.From)
 {
     private const double W = 160, H = 150, Top = 26, RowHeight = (H - 30) / 3;
@@ -91,20 +92,19 @@ public sealed class LapTimesPanel() : ViewPanel<LapTimesView>(W, H, LapTimesView
     protected override void Draw(DrawingContext dc, LapTimesView v)
     {
         Frame(dc, "#1b1e24", "#3a3f48", 5);
-        Bar(dc, "#e5534b", 10, 11, 16, 17);
-        Text(dc, "LAP TIMES", 22, 14, SansBold, 7, "#c9d1d9", Align.Left);
+        Text(dc, "LAP TIMES", 10, 14, SansBold, 7, "#c9d1d9", Align.Left);
         Row(dc, 0, "CURRENT", v.Current, "#ffffff", "#ffffff");
         Row(dc, 1, "BEST", v.Best, "#c9d1d9", "#c9d1d9");
         Row(dc, 2, "PREDICTED", v.Predicted, "#8b949e", v.PredictedColor);
     }
 
-    private void Row(DrawingContext dc, int index, string label, string time, string slash, string color)
+    private void Row(DrawingContext dc, int index, string label, string time, string bar, string color)
     {
         double y = Top + index * RowHeight;
         if (index > 0) dc.DrawLine(Line("#30363d"), new Point(8, y), new Point(W - 8, y));
-        Text(dc, "/", 14, y + RowHeight * 0.5, SansBoldItalic, 18, slash);
-        Text(dc, label, 26, y + RowHeight * 0.28, SansBold, 7, "#8b949e", Align.Left);
-        Text(dc, time, 26, y + RowHeight * 0.65, SansBold, 14, color, Align.Left);
+        Bar(dc, bar, 10, y + 7, 13, y + RowHeight - 6);
+        Text(dc, label, 20, y + RowHeight * 0.28, SansBold, 7, "#8b949e", Align.Left);
+        Text(dc, time, 20, y + RowHeight * 0.65, SansBold, 14, color, Align.Left);
     }
 }
 

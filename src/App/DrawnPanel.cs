@@ -15,7 +15,6 @@ public abstract class DrawnPanel : OverlayPanel
     protected static readonly Typeface Mono = Face("Consolas", FontWeights.Bold);
     protected static readonly Typeface Sans = Face("Segoe UI", FontWeights.Normal);
     protected static readonly Typeface SansBold = Face("Segoe UI", FontWeights.Bold);
-    protected static readonly Typeface SansBoldItalic = Face("Segoe UI", FontWeights.Bold, FontStyles.Italic);
     private static readonly ConcurrentDictionary<string, Brush> Brushes = new();
     private static readonly ConcurrentDictionary<(string, double), Pen> Pens = new();
 
