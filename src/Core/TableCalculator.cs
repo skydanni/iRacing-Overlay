@@ -11,9 +11,14 @@ public sealed class TableCalculator
     };
 
     private readonly CarHistory _history = new();
+    private readonly RaceOrder _order = new();
     private (double?, double?, string?) _session;
 
-    public void Reset() => _history.Reset();
+    public void Reset()
+    {
+        _history.Reset();
+        _order.Reset();
+    }
 
     /// <param name="ownBest">Bestzeit des Fahrers, Ersatz für die geschätzte Rundenzeit</param>
     public Tables Update(ITelemetry t, double? ownBest)
@@ -22,7 +27,7 @@ public sealed class TableCalculator
         var key = (t.Get("SessionNum"), t.Get("SessionUniqueID"), info["WeekendInfo"]["SubSessionID"].Text);
         if (key != _session)
         {
-            _history.Reset();
+            Reset();
             _session = key;
         }
         string type = (session["SessionType"].Text ?? "").Trim();
@@ -30,6 +35,7 @@ public sealed class TableCalculator
         bool race = type.Equals("race", StringComparison.OrdinalIgnoreCase);
         List<Driver> drivers = ReadDrivers(t, info);
         foreach (Driver d in drivers) _history.Update(d, t.Get("SessionTime"));
+        if (race && drivers.Count > 0) _order.Update(t, drivers.ToLookup(d => d.ClassId, d => d.Index));
 
         Standings? standings = drivers.Count > 0 ? BuildStandings(t, info, session, label, race, drivers) : null;
         return new(standings, BuildRelative(t, info, race, drivers, standings, ownBest), ReadWeather(t, info), ReadInfo(t, info, label, drivers));
@@ -83,22 +89,29 @@ public sealed class TableCalculator
     {
         // Ergebnisliste: Ersatz, falls die Live-Werte für andere Autos fehlen
         Dictionary<int, SessionNode> results = ByCar(session["ResultsPositions"]), grid = ByCar(info["QualifyResultsInfo"]["Results"]);
-        double? remain = t.Get("SessionTimeRemain");
+        double? remain = t.Get("SessionTimeRemain"), lapSeconds = Positive(info["DriverInfo"]["DriverCarEstLapTime"].Number);
         int? fixedLaps = session["SessionLaps"].Number is > 0 and var n ? (int)n : null;
 
+        // Im laufenden Rennen zählt die gefahrene Strecke. iRacing und die Vorlage ändern die Plätze nur an der Ziellinie.
+        bool moving = race && _order.Live;
         var classes = new List<ClassTable>();
         foreach (var group in drivers.GroupBy(d => d.ClassId))
         {
+            List<int> order = [.. moving ? _order.Of(group.Key) : []];
             var cars = group.Select(d =>
             {
                 SessionNode result = results.GetValueOrDefault(d.Index) ?? SessionNode.Empty;
                 int? live = (int?)Positive(t.Get("CarIdxClassPosition", d.Index));
+                int? told = live ?? (int?)Positive(result["ClassPosition"].Number + 1);
+                if (moving) live = order.IndexOf(d.Index) + 1;
                 int? start = (int?)grid.GetValueOrDefault(d.Index)?["ClassPosition"].Number + 1;
                 return new
                 {
                     Driver = d,
-                    Position = live ?? (int?)Positive(result["ClassPosition"].Number + 1),
-                    Progress = (d.Lap ?? -1) + (d.Distance ?? 0),
+                    Position = moving ? live : told,
+                    Told = told,
+                    Progress = moving ? _order.Progress(d.Index) : (d.Lap ?? -1) + (d.Distance ?? 0),
+                    Time = d.Distance is null ? null : t.Get("CarIdxEstTime", d.Index),
                     F2 = t.Get("CarIdxF2Time", d.Index),
                     Row = new StandingsRow
                     {
@@ -120,11 +133,23 @@ public sealed class TableCalculator
             int[]? changes = race ? Rating.Changes([.. cars.Select((c, i) => (c.Driver.Rating, positions[i]))]) : null;
 
             var lead = cars[0];
+            double?[] gaps = [.. cars.Select((c, i) => i == 0 ? 0 : race ? (c.F2 is > 0 ? c.F2 - (lead.F2 ?? 0) : null) : c.Row.Best - lead.Row.Best)];
+            if (moving)
+                for (int i = 1; i < cars.Count; i++)
+                {
+                    // Auch die Abstände stammen von iRacing. Passen sie nach einem Überholen nicht zur Reihenfolge, zählt wie im Relative
+                    // der Abstand zum Auto davor.
+                    var (c, before) = (cars[i], cars[i - 1]);
+                    if (!(c.Told < before.Told) && !(gaps[i] < gaps[i - 1])) continue;
+                    double? behind = before.Time - c.Time;
+                    if (behind < 0 && c.Driver.Distance > before.Driver.Distance) behind += lapSeconds;
+                    gaps[i] = behind is >= 0 && c.Progress > before.Progress - 1 ? gaps[i - 1] + behind : null;
+                }
             StandingsRow[] rows = [.. cars.Select((c, i) => c.Row with
             {
                 Position = positions[i],
                 RatingChange = changes?[i],
-                Gap = i == 0 ? 0 : race ? (c.F2 is > 0 ? c.F2 - (lead.F2 ?? 0) : null) : c.Row.Best - lead.Row.Best,
+                Gap = gaps[i],
                 LapsDown = race && i > 0 ? Math.Max(0, (int)(lead.Progress - c.Progress)) : 0,
             })];
 

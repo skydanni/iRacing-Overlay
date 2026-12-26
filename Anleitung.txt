@@ -81,6 +81,8 @@ und mehr. Es muss nichts installiert werden.
                   Grün = reicht bis ins Ziel, rot = nachtanken.
                   "~" = geschätzte Renndistanz.
    Standings      Spitze und dein Umfeld. D = Trockenreifen, W = Regen.
+                  Im Rennen ändern sich die Plätze sofort beim Überholen,
+                  nach dem Rennen gilt der Endstand von iRacing.
    Relative       3 Autos vor und 3 hinter dir. Nur im Rennen:
                   Name rot = eine Runde vor dir, blau = eine Runde zurück.
    Streckenkarte  Du bist der weiße Kreis. "BOX" = hier kommst du nach einem
