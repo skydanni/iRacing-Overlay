@@ -95,7 +95,9 @@ public sealed class CarCalculator(string? referenceFolder)
 
     private static bool Is(ITelemetry t, string name) => t.Get(name) is { } v && v != 0;
 
-    /// <summary>Neue Session, Strecke oder neues Auto: neue Bestrunde. Dateiname wie in der Vorlage.</summary>
+    /// <summary>Neue Session, Strecke oder neues Auto: neue Bestrunde. Dateiname wie in der Vorlage.
+    /// Testfahrten haben alle dieselbe Kennung (SubSessionID 0). Deshalb gilt dort eine Datei nur, wenn sie seit dem
+    /// Beginn der laufenden Session geschrieben wurde. Eigener Name, damit die Dateien des Python-Overlays bleiben.</summary>
     private void CheckSession(ITelemetry t, SessionNode info)
     {
         SessionNode weekend = info["WeekendInfo"];
@@ -105,8 +107,10 @@ public sealed class CarCalculator(string? referenceFolder)
         if (key == _session) return;
         Reset();
         _session = key;
-        if (referenceFolder is not null && weekend["TrackID"].Text is not null && car is not null)
-            _laps.UseReferenceFile(Path.Combine(referenceFolder, key + ".json"));
+        if (referenceFolder is null || weekend["TrackID"].Text is null || car is null) return;
+        bool test = weekend["SubSessionID"].Text is null or "0";
+        DateTime? since = test ? DateTime.UtcNow.AddSeconds(-Math.Clamp(t.Get("SessionTime") ?? 0, 0, 1e7)) : null;
+        _laps.UseReferenceFile(Path.Combine(referenceFolder, (test ? "test_" : "") + key + ".json"), since);
     }
 
     /// <summary>Glättung wie in der Vorlage (halber Abstand je 33 ms), aber unabhängig von der Bildrate</summary>

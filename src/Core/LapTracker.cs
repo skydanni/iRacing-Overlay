@@ -97,12 +97,14 @@ public sealed class LapTracker
     private sealed record RefLap(List<double> p, List<double> t, double? best);     // Dateiformat der Vorlage
 
     /// <summary>Gespeicherte Bestrunde der Session laden und neue dort ablegen, damit ein Neustart sie nicht vergisst.</summary>
-    public void UseReferenceFile(string path)
+    /// <param name="since">ältere Dateien nicht laden (UTC)</param>
+    public void UseReferenceFile(string path, DateTime? since = null)
     {
         _file = path;
         try
         {
-            if (!File.Exists(path) || JsonSerializer.Deserialize<RefLap>(File.ReadAllText(path)) is not { p.Count: > 1, t: not null, best: > 0 } r
+            if (!File.Exists(path) || File.GetLastWriteTimeUtc(path) < since) return;
+            if (JsonSerializer.Deserialize<RefLap>(File.ReadAllText(path)) is not { p.Count: > 1, t: not null, best: > 0 } r
                 || r.p.Count != r.t.Count) return;
             (_refPos, _refTime, Best) = (r.p, r.t, r.best);
         }

@@ -114,7 +114,7 @@ public sealed class CarCalculatorTests : IDisposable
         CarFrame f = Drive(first, t, 60, 1.2, 60);
         Assert.Equal(60, f.Best!.Value, 3);
         Assert.Equal(0, f.Delta!.Value, 3);
-        Assert.Equal("0_523_132_0_4.json", Path.GetFileName(Assert.Single(Directory.GetFiles(_dir))));
+        Assert.Equal("test_0_523_132_0_4.json", Path.GetFileName(Assert.Single(Directory.GetFiles(_dir))));
 
         f = Drive(new CarCalculator(_dir), t, 200, 1, 66);          // Neustart, langsamere Runde
         Assert.Equal(60, f.Best!.Value, 3);
@@ -122,6 +122,33 @@ public sealed class CarCalculatorTests : IDisposable
 
         t.Values["SessionNum"] = 1;
         Assert.Null(first.Update(t, 999).Best);
+    }
+
+    [Fact]
+    public void NeueTestfahrtBeginntOhneAlteBestzeit()
+    {
+        var t = new Fake { Values = { ["PlayerCarIdx"] = 0, ["SessionUniqueID"] = 1 } };
+        Drive(new CarCalculator(_dir), t, 0, 2.2, 60);
+        string file = Assert.Single(Directory.GetFiles(_dir));
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(-10));    // von der Testfahrt davor
+
+        var next = new CarCalculator(_dir);
+        CarFrame f = Drive(next, t, 5, 1, 70);
+        Assert.Equal((null, null), (f.Best, f.Delta));
+        Assert.Equal(70, Drive(next, t, 75, 1.2, 70).Best!.Value, 3);       // erste fliegende Runde, obwohl langsamer
+        Assert.Equal(65, Drive(next, t, 159, 2.2, 65).Best!.Value, 3);      // schnellere ersetzt sie
+    }
+
+    [Fact]
+    public void OffizielleSessionBehaeltBestzeitUndDateinamen()
+    {
+        var t = new Fake { Session = SessionNode.Parse(Yaml.Replace("SubSessionID: 0", "SubSessionID: 91")),
+            Values = { ["PlayerCarIdx"] = 0, ["SessionUniqueID"] = 1 } };
+        Drive(new CarCalculator(_dir), t, 0, 2.2, 60);
+        string file = Assert.Single(Directory.GetFiles(_dir));
+        Assert.Equal("91_523_132_0_1.json", Path.GetFileName(file));
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(-10));
+        Assert.Equal(60, Drive(new CarCalculator(_dir), t, 5, 0.1, 60).Best!.Value, 3);
     }
 
     [Fact]
