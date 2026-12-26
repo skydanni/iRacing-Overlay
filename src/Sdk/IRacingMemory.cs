@@ -7,9 +7,9 @@ namespace IRacingOverlay.Sdk;
 /// <summary>Liest den gemeinsamen Speicher, in dem iRacing seine Telemetrie bereitstellt (nur lesend).
 /// Aufbau nach dem öffentlichen iRacing-SDK (irsdk_defines.h). Eigener Leser statt der Bibliothek IRSDKSharper,
 /// weil deren Lizenz (GPL 3) für das ganze weitergegebene Programm gelten würde.</summary>
-public sealed class IRacingMemory : ITelemetry, IDisposable
+public sealed class IRacingMemory(string mapName = IRacingMemory.MapName) : ITelemetry, IDisposable
 {
-    private const string MapName = @"Local\IRSDKMemMapFileName";
+    public const string MapName = @"Local\IRSDKMemMapFileName";
     private const int VarHeaderSize = 144, BufferEntrySize = 16, MaxBuffers = 4, ConnectedBit = 1;
     // Positionen im Kopf
     private const int Status = 4, InfoUpdate = 12, InfoLength = 16, InfoOffset = 20, VarCount = 24, VarOffset = 28,
@@ -90,7 +90,7 @@ public sealed class IRacingMemory : ITelemetry, IDisposable
     {
         try
         {
-            _map = MemoryMappedFile.OpenExisting(MapName, MemoryMappedFileRights.Read);
+            _map = MemoryMappedFile.OpenExisting(mapName, MemoryMappedFileRights.Read);
             _view = _map.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read);
             return true;
         }

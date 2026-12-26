@@ -71,7 +71,10 @@ public static class Program
             overlays.Editing = false;
             bar.Close();
             bar = null;
+            // Config-Fenster zurückholen, aber nie über das Spiel, wenn der Nutzer gerade darin ist.
+            if (Native.SimulatorInFront()) return;
             if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+            window.Activate();
         }
         window.EditRequested += () =>
         {

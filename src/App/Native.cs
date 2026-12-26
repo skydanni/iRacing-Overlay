@@ -31,6 +31,14 @@ internal static class Native
         return ((short)(p & 0xFFFF), (short)(p >> 16));
     }
 
+    /// <summary>Ist iRacing gerade das aktive Fenster?</summary>
+    public static bool SimulatorInFront()
+    {
+        _ = GetWindowThreadProcessId(GetForegroundWindow(), out uint pid);
+        try { return System.Diagnostics.Process.GetProcessById((int)pid).ProcessName.StartsWith("iRacingSim", StringComparison.OrdinalIgnoreCase); }
+        catch (ArgumentException) { return false; }
+    }
+
     public static void RoundCorners(nint hwnd)
     {
         int value = DwmRound;
@@ -57,6 +65,8 @@ internal static class Native
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int w, int h, uint flags);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hwnd, out Rect rect);
     [DllImport("user32.dll")] private static extern uint GetMessagePos();
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
     [DllImport("user32.dll")] private static extern bool EnumDisplayMonitors(nint dc, nint clip, MonitorProc proc, nint data);
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
 }
