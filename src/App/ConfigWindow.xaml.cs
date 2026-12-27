@@ -95,11 +95,12 @@ public partial class ConfigWindow : Window
 
     private void OnTimeFocus(object sender, KeyboardFocusChangedEventArgs e) => ((TextBox)sender).SelectAll();
 
+    /// <summary>Ein Klick markiert immer beide Ziffern, damit die nächste Eingabe sie ersetzt.</summary>
     private void OnTimeMouse(object sender, MouseButtonEventArgs e)
     {
-        if (((TextBox)sender).IsKeyboardFocusWithin) return;
         ((TextBox)sender).Focus();
-        e.Handled = true;       // sonst hebt der Klick die Markierung wieder auf
+        ((TextBox)sender).SelectAll();
+        e.Handled = true;
     }
 
     private void OnPickKey(object sender, RoutedEventArgs e) => _model.Keypad.Wait(Row<KeyRow>(sender));
