@@ -19,6 +19,11 @@
       <Style x:Key="Under" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="FontSize" Value="13"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,3,0,0"/>
       </Style>
+      <Style x:Key="Time" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Setter Property="Width" Value="48"/><Setter Property="MaxLength" Value="2"/><Setter Property="FontSize" Value="17"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="TextAlignment" Value="Center"/>
+        <EventSetter Event="PreviewTextInput" Handler="OnTimeInput"/><EventSetter Event="KeyDown" Handler="OnTimeKey"/><EventSetter Event="TextChanged" Handler="OnTimeChanged"/>
+        <EventSetter Event="GotKeyboardFocus" Handler="OnTimeFocus"/><EventSetter Event="PreviewMouseLeftButtonDown" Handler="OnTimeMouse"/>
+      </Style>
       <Style x:Key="Card" TargetType="Border">
         <Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="16,14"/><Setter Property="Margin" Value="8,22,0,0"/>
       </Style>
@@ -285,6 +290,22 @@
                           <Button Style="{StaticResource Btn}" Content="Neu aufzeichnen" Padding="12,4,12,6" Click="OnTrackAgain"/>
                           <TextBlock Text="Danach eine saubere Runde fahren. Bis dahin bleibt die alte Karte gespeichert." Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="12,0"/>
                         </DockPanel>
+                      </StackPanel>
+                      <StackPanel Visibility="{Binding IsAlarm, Converter={StaticResource Show}}">
+                        <DockPanel Margin="0,5" LastChildFill="False">
+                          <TextBlock Text="Erinnern um" Width="178" VerticalAlignment="Center"/>
+                          <TextBox Style="{StaticResource Time}" Text="{Binding AlarmHour, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Stunde"/>
+                          <TextBlock Text=":" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,8,3"/>
+                          <TextBox Style="{StaticResource Time}" Text="{Binding AlarmMinute, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Minute"/>
+                          <TextBlock Text="Uhr" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,5" LastChildFill="False">
+                          <TextBlock Text="Wiederholen" Width="178" VerticalAlignment="Center"/>
+                          <RadioButton Style="{StaticResource Choice}" Content="Einmal" IsChecked="{Binding AlarmRepeat, Converter={StaticResource Is}, ConverterParameter=once}"/>
+                          <RadioButton Style="{StaticResource Choice}" Content="Jede Stunde" IsChecked="{Binding AlarmRepeat, Converter={StaticResource Is}, ConverterParameter=hour}"/>
+                          <RadioButton Style="{StaticResource Choice}" Content="Jeden Tag" IsChecked="{Binding AlarmRepeat, Converter={StaticResource Is}, ConverterParameter=day}"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding AlarmNote}" Foreground="{StaticResource Muted}" FontSize="12" Margin="178,5,0,4" TextWrapping="Wrap"/>
                       </StackPanel>
                     </StackPanel>
                   </Border>

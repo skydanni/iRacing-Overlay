@@ -19,6 +19,9 @@ public sealed class OverlayManager
     /// <summary>Position wurde mit der Maus geändert oder zurückgeholt.</summary>
     public event Action? PositionChanged;
 
+    /// <summary>Eine einmalige Erinnerung des Renn-Weckers ist vorbei und wurde gelöscht.</summary>
+    public event Action? AlarmSpent;
+
     /// <summary>Viermal pro Sekunde: Besteht eine Verbindung?</summary>
     public event Action<bool>? Checked;
 
@@ -48,6 +51,7 @@ public sealed class OverlayManager
         ["flag"] = () => new FlagPanel(),
         ["inc"] = () => new IncidentPanel(),
         ["keyt"] = () => new KeypadPanel(),
+        ["alarm"] = () => new AlarmPanel(),
     };
 
     public static bool IsBuilt(string id) => Panels.ContainsKey(id);
@@ -143,6 +147,7 @@ public sealed class OverlayManager
     private void UpdateVisibility()
     {
         CarFrame? now = _source.Read();
+        CheckAlarm(DateTime.Now);
         Checked?.Invoke(now is not null);
         bool any = false;
         foreach ((string id, OverlayWindow w) in _windows)
@@ -156,6 +161,19 @@ public sealed class OverlayManager
         SetDrawing(any);
     }
 
+    private DateTime? _alarm;
+
+    /// <summary>Der Renn-Wecker richtet sich nur nach der Uhr und erscheint auch in der Garage und ohne iRacing.</summary>
+    private void CheckAlarm(DateTime time)
+    {
+        OverlayOptions o = _settings.Options;
+        _alarm = o.Alarm is { } a ? RaceAlarm.Current([a], o.AlarmRepeat, time) : null;
+        ((AlarmPanel)_windows["alarm"].Panel).Show(_alarm);
+        if (o.Alarm is null || !RaceAlarm.IsSpent(o.Alarm, o.AlarmRepeat, time)) return;
+        o.Alarm = null;
+        AlarmSpent?.Invoke();
+    }
+
     private static bool OnDemand(string id) => id is "radar" or "flag" or "inc";
 
     /// <summary>Hat die Anzeige gerade etwas zu zeigen?</summary>
@@ -163,6 +181,7 @@ public sealed class OverlayManager
     {
         // Das Setup gehört in Box und Garage, dort sitzt der Fahrer oft nicht im Auto.
         "setup" => f?.Tables?.Info.InBox == true,
+        "alarm" => _alarm is not null,
         "keyt" => SincePress < ShowKeypad,
         "radar" => f is { OnTrack: true, Around.Radar: not null },
         "flag" => f is { OnTrack: true, Around.Flag: not null },
@@ -195,6 +214,7 @@ public sealed class OverlayManager
                 if (w.IsVisible) UpdateKeypad(k, live);
                 continue;
             }
+            if (w.Panel is AlarmPanel) continue;
             bool wanted = Wanted(id, live);
             CarFrame? frame = _editing && (live is not { OnTrack: true } || (OnDemand(id) && !wanted)) ? example : live;
             if (OnDemand(id) && !_editing)

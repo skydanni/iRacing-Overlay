@@ -83,13 +83,14 @@ internal static class DevTools
         if (expanded)
         {
             foreach (OverlayRow r in model.Rows.Where(r => r.HasOptions)) r.Expanded = true;
+            (model.AlarmRow.AlarmHour, model.AlarmRow.AlarmMinute) = ("20", "45");
             model.Rows.First(r => r.IsTrack).PitFixed = true;
         }
         var window = new ConfigWindow(model);
         var root = (FrameworkElement)window.Content;
         window.Content = null;
         root.DataContext = model;
-        SavePng(root, 1080, expanded ? 1110 : 800, 2, file);
+        SavePng(root, 1080, expanded ? 1310 : 800, 2, file);
     }
 
     private static void SavePng(FrameworkElement element, double width, double height, double zoom, string file)

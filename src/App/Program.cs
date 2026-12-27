@@ -129,7 +129,9 @@ public static class Program
             if (!connected) session = null;
             FollowSession();
             ApplyKeys();
+            model.AlarmRow.CheckAlarm();
         };
+        overlays.AlarmSpent += () => { model.AlarmRow.AlarmCleared(); SaveSoon(); };
         keys.Pressed += overlays.PressKey;
         keys.Captured += model.Keypad.Assign;
         keys.Seen += key => { if (model.OnKeypad) model.Keypad.Saw(key); };

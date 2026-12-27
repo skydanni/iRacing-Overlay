@@ -26,7 +26,8 @@ public sealed class OverlayRow(OverlayInfo info, AppSettings settings, Action<st
     public bool IsDelta => info.Id == "delta";
     public bool IsTrack => info.Id == "track";
     public bool IsGear => info.Id == "gear";
-    public bool HasOptions => IsDelta || IsTrack || IsGear;
+    public bool IsAlarm => info.Id == "alarm";
+    public bool HasOptions => IsDelta || IsTrack || IsGear || IsAlarm;
 
     public bool On { get => _s.On; set { _s.On = value; Changed(); } }
     public int Scale { get => _layout.Scale; set { _layout.Scale = value; Changed(); } }
@@ -56,6 +57,79 @@ public sealed class OverlayRow(OverlayInfo info, AppSettings settings, Action<st
         set { if (PitFixed) { _options.PitLoss = value; Changed(); } }
     }
 
+    private string _hour = Two(settings.Options.Alarm?.Hour), _minute = Two(settings.Options.Alarm?.Minute), _note = "";
+
+    private static string Two(int? v) => v?.ToString("00", CultureInfo.InvariantCulture) ?? "";
+
+    public string AlarmHour { get => _hour; set => SetAlarm(value, _minute); }
+    public string AlarmMinute { get => _minute; set => SetAlarm(_hour, value); }
+
+    /// <summary>Leere Stunde = Wecker aus. Unmögliche Zeiten werden verworfen, fehlende Minuten sind 00.</summary>
+    private void SetAlarm(string hour, string minute)
+    {
+        (hour, minute) = (hour.Trim(), minute.Trim());
+        if ((hour, minute) == (_hour, _minute)) return;
+        bool noHour = hour.Length == 0, noMinute = minute.Length == 0;
+        int h = 0, m = 0;
+        if ((noHour || (int.TryParse(hour, NumberStyles.None, CultureInfo.InvariantCulture, out h) && h < 24))
+            && (noMinute || (int.TryParse(minute, NumberStyles.None, CultureInfo.InvariantCulture, out m) && m < 60)))
+        {
+            if (noHour && _hour.Length > 0) noMinute = true;        // Stunde gelöscht: alles löschen
+            _options.Alarm = noHour ? null : new(h, m, DateTime.Now);
+            (_hour, _minute) = (noHour ? "" : Two(h), noHour && noMinute ? "" : Two(m));
+            changed(info.Id);
+        }
+        ShowAlarm();
+    }
+
+    public string AlarmRepeat
+    {
+        get => _options.AlarmRepeat;
+        set
+        {
+            if (value == _options.AlarmRepeat) return;
+            _options.AlarmRepeat = value;
+            if (_options.Alarm is { } a) _options.Alarm = a with { Set = DateTime.Now };
+            Changed();
+            CheckAlarm();
+        }
+    }
+
+    public string AlarmNote
+    {
+        get
+        {
+            DateTime now = DateTime.Now;
+            if (_options.Alarm is not { } a) return _minute.Length > 0 ? "Trag noch die Stunde ein." : "Kein Wecker gestellt. Trag eine Uhrzeit ein, zum Beispiel 20 : 45.";
+            if (RaceAlarm.Next([a], _options.AlarmRepeat, now) is not { } next) return "Die Erinnerung ist gerade zu sehen.";
+            string day = next.Date == now.Date ? "heute" : "morgen";
+            return string.Create(CultureInfo.InvariantCulture, $"Nächste Erinnerung: {day} um {next:HH:mm} Uhr. Die Einblendung bleibt eine Minute stehen.");
+        }
+    }
+
+    /// <summary>Der Hinweis ändert sich mit der Uhr.</summary>
+    public void CheckAlarm()
+    {
+        string note = AlarmNote;
+        if (note == _note) return;
+        _note = note;
+        Notify(nameof(AlarmNote));
+    }
+
+    /// <summary>Eine einmalige Erinnerung ist vorbei: Felder leeren</summary>
+    public void AlarmCleared()
+    {
+        (_hour, _minute) = ("", "");
+        ShowAlarm();
+    }
+
+    private void ShowAlarm()
+    {
+        Notify(nameof(AlarmHour));
+        Notify(nameof(AlarmMinute));
+        CheckAlarm();
+    }
+
     private void Changed([CallerMemberName] string? name = null)
     {
         Notify(name);
@@ -83,6 +157,7 @@ public sealed class ConfigModel : Observable
     }
 
     public IReadOnlyList<OverlayRow> Rows { get; private set; }
+    public OverlayRow AlarmRow => Rows.First(r => r.IsAlarm);
     public IEnumerable<string> ProfileNames => _settings.Profiles.Select(p => p.Name);
 
     public string ActiveProfile

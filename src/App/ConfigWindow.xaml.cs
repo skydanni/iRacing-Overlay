@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 
@@ -21,6 +22,9 @@ public partial class ConfigWindow : Window
         InitializeComponent();
         DataContext = _model = model;
         Deactivated += (_, _) => model.Keypad.Cancel();     // sonst würde die nächste Taste in einem anderen Programm verschluckt
+        // Wer die Uhrzeit tippt und gleich zurück ins Spiel klickt, hat das Feld noch nicht verlassen.
+        Deactivated += (_, _) => CommitText();
+        Closing += (_, _) => CommitText();
         MaxHeight = SystemParameters.WorkArea.Height + 14;
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         SourceInitialized += (_, _) => Native.RoundCorners(new WindowInteropHelper(this).Handle);
@@ -62,6 +66,40 @@ public partial class ConfigWindow : Window
         e.Handled = true;
         box.GetBindingExpression(TextBox.TextProperty).UpdateSource();
         Keyboard.ClearFocus();
+    }
+
+    private void CommitText()
+    {
+        if (FocusManager.GetFocusedElement(this) is TextBox box) box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+    }
+
+    private void OnTimeInput(object sender, TextCompositionEventArgs e) => e.Handled = !e.Text.All(char.IsAsciiDigit);
+
+    private void OnTimeKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        CommitText();
+        ((TextBox)sender).SelectAll();
+    }
+
+    /// <summary>Nach zwei Ziffern übernehmen und von der Stunde zu den Minuten springen</summary>
+    private void OnTimeChanged(object sender, TextChangedEventArgs e)
+    {
+        var box = (TextBox)sender;
+        if (!box.IsKeyboardFocused || box.Text.Length != 2 || !e.Changes.Any(c => c.AddedLength is > 0 and < 2)) return;
+        BindingExpression text = box.GetBindingExpression(TextBox.TextProperty);
+        if (text.ResolvedSourcePropertyName == nameof(OverlayRow.AlarmHour)) box.MoveFocus(new(FocusNavigationDirection.Next));
+        else text.UpdateSource();
+    }
+
+    private void OnTimeFocus(object sender, KeyboardFocusChangedEventArgs e) => ((TextBox)sender).SelectAll();
+
+    private void OnTimeMouse(object sender, MouseButtonEventArgs e)
+    {
+        if (((TextBox)sender).IsKeyboardFocusWithin) return;
+        ((TextBox)sender).Focus();
+        e.Handled = true;       // sonst hebt der Klick die Markierung wieder auf
     }
 
     private void OnPickKey(object sender, RoutedEventArgs e) => _model.Keypad.Wait(Row<KeyRow>(sender));

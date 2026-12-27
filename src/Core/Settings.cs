@@ -22,6 +22,7 @@ public sealed record OverlayInfo(string Id, string Name, int X, int Y, int Opaci
         new("flag", "Flagge", 560, 40),
         new("inc", "Vorfall", 240, 160),
         new("keyt", "Keypad-Leiste", 860, 20),
+        new("alarm", "Renn-Wecker", 540, 90, 90),
     ];
 }
 
@@ -61,6 +62,10 @@ public sealed class OverlayOptions
     public int PitLoss { get; set; }
     /// <summary>Wie deutlich "Gang &amp; Tempo" einen ABS-Eingriff zeigt, Prozent. 0 = so dezent wie die Vorlage</summary>
     public int AbsStrength { get; set; } = 70;
+    /// <summary>Renn-Wecker, null = nicht gestellt</summary>
+    public AlarmTime? Alarm { get; set; }
+    /// <summary>once, hour oder day</summary>
+    public string AlarmRepeat { get; set; } = RaceAlarm.Once;
 }
 
 /// <summary>Keypad, gilt für alle Profile. Standard aus, damit niemand versehentlich Tasten verliert.</summary>
@@ -190,6 +195,8 @@ public sealed class AppSettings
         if (Options.DeltaRef is not ("own" or "optimal" or "session")) Options.DeltaRef = "own";
         if (Options.MapRotation is not (0 or 90 or 180 or 270)) Options.MapRotation = 0;
         Options.AbsStrength = Math.Clamp(Options.AbsStrength, 0, 100);
+        if (Options.Alarm is { Hour: < 0 or > 23 } or { Minute: < 0 or > 59 }) Options.Alarm = null;
+        if (Options.AlarmRepeat is not (RaceAlarm.Once or RaceAlarm.Hourly or RaceAlarm.Daily)) Options.AlarmRepeat = RaceAlarm.Once;
         if (Options.PitLoss != 0) Options.PitLoss = Math.Clamp(Options.PitLoss, OverlayOptions.MinPitLoss, OverlayOptions.MaxPitLoss);
         return this;
     }
