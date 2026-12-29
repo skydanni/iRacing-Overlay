@@ -15,7 +15,7 @@ public sealed class SettingsTests : IDisposable
     {
         AppSettings s = new SettingsStore(FilePath).Load();
         Assert.Equal(["Training", "Quali", "Rennen"], s.Profiles.Select(p => p.Name));
-        Assert.Equal(17, s.Active.Overlays.Count);
+        Assert.Equal(16, s.Active.Overlays.Count);
         foreach ((string id, OverlaySettings o) in s.Active.Overlays)
         {
             Assert.True(o.On);
@@ -33,11 +33,14 @@ public sealed class SettingsTests : IDisposable
         s.Active.Overlays["gear"] = new() { On = false, Opacity = 80 };
         s.Layout["gear"] = new() { X = -300, Y = 77, Scale = 125 };
         s.Options.MapRotation = 270;
+        s.Options.RelativeWetness = false;
+        s.Layout["grip"] = new();                          // Rest aus Version 1.3 stört nicht
         s.Options.PitLoss = 25;
         (s.Options.Alarm, s.Options.AlarmRepeat) = (new(20, 45, new(2026, 12, 27, 19, 0, 0, DateTimeKind.Local)), RaceAlarm.Hourly);
         Assert.True(store.Save(s));
 
         AppSettings r = store.Load();
+        Assert.Equal((true, false), (r.Options.RelativeRubber, r.Options.RelativeWetness));
         Assert.Equal((s.Options.Alarm, "hour"), (r.Options.Alarm, r.Options.AlarmRepeat));
         OverlaySettings g = r.Active.Overlays["gear"];
         Assert.Equal(("Rennen", false, -300, 77, 125, 80, 270, 25),
@@ -67,8 +70,8 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal("A", s.ActiveProfile);
         Assert.Equal((200, 10), (s.Layout["gear"].Scale, s.Active.Overlays["gear"].Opacity));
         Assert.Equal(("own", 0, 90), (s.Options.DeltaRef, s.Options.MapRotation, s.Options.PitLoss));
-        Assert.All(s.Profiles, p => Assert.Equal(17, p.Overlays.Count));
-        Assert.Equal(17, s.Layout.Count);
+        Assert.All(s.Profiles, p => Assert.Equal(16, p.Overlays.Count));
+        Assert.Equal(16, s.Layout.Count);
     }
 
     /// <summary>So sah eine Datei aus Schritt 2 aus: Position je Profil, verschoben nur im Training.</summary>

@@ -57,9 +57,9 @@ public readonly record struct WeatherView(string State, string StateColor, strin
     }
 }
 
-/// <summary>Inhalt der Anzeige "Grip" und der Fußzeile im Relative: nur, was iRacing wirklich meldet, keine geschätzte Prozentzahl</summary>
+/// <summary>Gummi und Nässe unten im Relative: nur, was iRacing wirklich meldet, keine geschätzte Prozentzahl</summary>
 /// <param name="Level">Gummi 1 bis 9, 0 = unbekannt</param>
-public readonly record struct GripView(int Level, string Name, string Color, string State, string StateColor, string Track)
+public readonly record struct GripView(int Level, string Name, string Color, string State, string StateColor)
 {
     /// <summary>Gefüllte Felder im Nässe-Balken: 0 = trocken oder unbekannt, 6 = extrem nass</summary>
     public int Wet { get; init; }
@@ -83,8 +83,7 @@ public readonly record struct GripView(int Level, string Name, string Color, str
         string color = level == 0 || w.Wetness >= 3 ? "#8b949e" : level <= 3 ? "#ffa657" : level <= 6 ? "#ffd33d" : "#3fb950";
         WeatherView weather = WeatherView.From(w);
         bool known = w.Wetness is >= 1 and <= 7;
-        return new(level, level == 0 ? "UNBEKANNT" : Names[level - 1], color, known ? WetNames[(int)w.Wetness - 1] : weather.State, weather.StateColor,
-            w.Track is { } t ? $"Strecke {Formats.Fixed(t, 0)}°" : "") { Wet = known ? (int)w.Wetness - 1 : 0 };
+        return new(level, level == 0 ? "UNBEKANNT" : Names[level - 1], color, known ? WetNames[(int)w.Wetness - 1] : weather.State, weather.StateColor) { Wet = known ? (int)w.Wetness - 1 : 0 };
     }
 }
 

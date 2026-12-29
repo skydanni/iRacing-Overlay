@@ -85,6 +85,12 @@ und mehr. Es muss nichts installiert werden.
                   nach dem Rennen gilt der Endstand von iRacing.
    Relative       3 Autos vor und 3 hinter dir. Nur im Rennen:
                   Name rot = eine Runde vor dir, blau = eine Runde zurück.
+                  Gummi: Stand beim Start der Session in neun Stufen, mehr
+                  meldet iRacing nicht. Grau bei Nässe, dann hilft es nicht.
+                  Nässe: live. Geht der Balken über den gelben Strich hinaus,
+                  sind Regenreifen dran (Richtwert, nicht von iRacing).
+                  Beide Zeilen lassen sich ausblenden: Seite "Overlays",
+                  bei "Relative" auf "Optionen".
    Streckenkarte  Du bist der weiße Kreis. "BOX" = hier kommst du nach einem
                   Boxenstopp ungefähr wieder heraus. Eine neue Strecke zeichnet
                   das Programm bei deiner ersten sauberen Runde selbst auf.
@@ -96,14 +102,6 @@ und mehr. Es muss nichts installiert werden.
                   vor dir.
    Lap Times      Laufende Runde, Bestrunde, hochgerechnete Zeit.
    Wetter         Streckenzustand und Regenrisiko der Session.
-   Grip           Wie viel Gummi auf der Strecke liegt, in neun Stufen von
-                  sauber bis maximal, dazu Streckentemperatur und Nässe.
-                  iRacing nennt nur das Gummi beim Start der Session, die Stufe
-                  steigt beim Fahren nicht mit. Bei Nässe ist sie grau, weil
-                  das Gummi dann nicht hilft. Steht auch unten im Relative.
-                  Der Balken darunter zeigt live, wie nass die Strecke ist.
-                  Gelber Strich: Geht der Balken darüber hinaus, sind
-                  Regenreifen dran. Das ist ein Richtwert, nicht von iRacing.
    Setup          Nur in der Box sichtbar.
    Renn-Wecker    Erinnert dich zur eingestellten Uhrzeit eine Minute lang an
                   die Registrierung, auch in der Garage. Uhrzeit eintragen:

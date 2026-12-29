@@ -23,7 +23,6 @@ public sealed record OverlayInfo(string Id, string Name, int X, int Y, int Opaci
         new("inc", "Vorfall", 240, 160),
         new("keyt", "Keypad-Leiste", 860, 20),
         new("alarm", "Renn-Wecker", 540, 90, 90),
-        new("grip", "Grip", 360, 746),
     ];
 }
 
@@ -63,6 +62,9 @@ public sealed class OverlayOptions
     public int PitLoss { get; set; }
     /// <summary>Wie deutlich "Gang &amp; Tempo" einen ABS-Eingriff zeigt, Prozent. 0 = so dezent wie die Vorlage</summary>
     public int AbsStrength { get; set; } = 70;
+    /// <summary>Zeilen für Gummi und Nässe unten im Relative</summary>
+    public bool RelativeRubber { get; set; } = true;
+    public bool RelativeWetness { get; set; } = true;
     /// <summary>Renn-Wecker, null = nicht gestellt</summary>
     public AlarmTime? Alarm { get; set; }
     /// <summary>once, hour oder day</summary>

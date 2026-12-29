@@ -90,7 +90,7 @@ internal static class DevTools
         var root = (FrameworkElement)window.Content;
         window.Content = null;
         root.DataContext = model;
-        SavePng(root, 1080, expanded ? 1310 : 800, 2, file);
+        SavePng(root, 1080, expanded ? 1400 : 800, 2, file);
     }
 
     private static void SavePng(FrameworkElement element, double width, double height, double zoom, string file)

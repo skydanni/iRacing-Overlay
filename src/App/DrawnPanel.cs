@@ -136,6 +136,13 @@ public abstract class ViewPanel<T>(double width, double height, Func<CarFrame, T
         InvalidateVisual();
     }
 
+    /// <summary>Nach einer geänderten Option: Größe und Bild erneuern</summary>
+    protected void Refresh()
+    {
+        if (_view is { } v) Fit(v);
+        InvalidateVisual();
+    }
+
     /// <summary>Bei Anzeigen mit wechselnder Größe: vor dem Zeichnen anpassen</summary>
     protected virtual void Fit(T v) { }
 

@@ -194,13 +194,19 @@ internal static class Logos
     }
 }
 
-/// <summary>Drei Autos vor und drei hinter dem Fahrer (Vorlage: RelativePanel), darunter der Grip</summary>
-public sealed class RelativePanel() : TablePanel<Relative>(W, 192 + Foot,
+/// <summary>Drei Autos vor und drei hinter dem Fahrer (Vorlage: RelativePanel), darunter auf Wunsch Gummi und Nässe</summary>
+public sealed class RelativePanel() : TablePanel<Relative>(W, 192 + 2 * FootRow + 4,
     f => f.Tables is { } t ? new(t.Relative, WeatherView.Header(t.Weather), GripView.From(t.Weather)) : default)
 {
-    private const double W = 440, RowHeight = 22, Top = 30, Foot = 20;
+    private const double W = 440, RowHeight = 22, Top = 30, FootRow = 16;
+    private bool _rubber = true, _wetness = true;
 
-    protected override void Fit(TableView<Relative> v) => Resize(W, Top + Math.Max(1, v.Data?.Rows.Count ?? 0) * RowHeight + 8 + Foot);
+    public bool Rubber { set { _rubber = value; Refresh(); } }
+    public bool Wetness { set { _wetness = value; Refresh(); } }
+
+    private int FootRows => (_rubber ? 1 : 0) + (_wetness ? 1 : 0);
+
+    protected override void Fit(TableView<Relative> v) => Resize(W, Top + Math.Max(1, v.Data?.Rows.Count ?? 0) * RowHeight + 8 + (FootRows > 0 ? FootRows * FootRow + 4 : 0));
 
     protected override void Draw(DrawingContext dc, TableView<Relative> v)
     {
@@ -209,15 +215,7 @@ public sealed class RelativePanel() : TablePanel<Relative>(W, 192 + Foot,
         Box(dc, 8, head - 6, 11, head + 6, 1.5, "#e5534b");
         Text(dc, "RELATIVE", 16, head, SansBold, 8, "#ffffff", Align.Left);
         Text(dc, v.Extra ?? "", W - 10, head, SansBold, 8, "#c9d1d9", Align.Right);
-        if (v.Grip.Name is not null)
-        {
-            double foot = BaseHeight - 14;
-            dc.DrawLine(Line("#3a3f48"), new Point(8, foot - 11), new Point(W - 8, foot - 11));
-            Text(dc, "GUMMI", 10, foot, SansBold, 7, "#8b949e", Align.Left);
-            GripPanel.Steps(dc, v.Grip, 50, foot, 11, 3);
-            Text(dc, v.Grip.Name, 182, foot, SansBold, 8, v.Grip.Color, Align.Left);
-            Text(dc, v.Grip.State, W - 10, foot, SansBold, 8, v.Grip.StateColor, Align.Right);
-        }
+        if (v.Grip.Name is not null && FootRows > 0) Foot(dc, v.Grip, BaseHeight - 14 - (FootRows - 1) * FootRow);
         if (v.Data is not { Rows.Count: > 0 } data)
         {
             Text(dc, "keine Daten", W / 2, Top + 11, SansBold, 9, "#8b949e");
@@ -228,6 +226,29 @@ public sealed class RelativePanel() : TablePanel<Relative>(W, 192 + Foot,
         {
             Row(dc, data, r, y);
             y += RowHeight;
+        }
+    }
+
+    private void Foot(DrawingContext dc, GripView v, double y)
+    {
+        dc.DrawLine(Line("#3a3f48"), new Point(8, y - 11), new Point(W - 8, y - 11));
+        if (_rubber)
+        {
+            Steps("GUMMI", GripView.Reported.Length, v.Level, v.Color, 11, v.Name);
+            y += FootRow;
+        }
+        if (!_wetness) return;
+        const double field = 18;        // sechs Felder, so breit wie die neun für das Gummi
+        Steps("NÄSSE", GripView.WetSteps, v.Wet, v.StateColor, field, v.State);
+        double line = 50 + GripView.RainTyres * (field + 3) - 1.5;      // Richtwert für Regenreifen
+        dc.DrawLine(Line("#ffd33d", 2), new Point(line, y - 5.4), new Point(line, y + 5.4));
+
+        void Steps(string label, int count, int filled, string color, double width, string text)
+        {
+            Text(dc, label, 10, y, SansBold, 7, "#8b949e", Align.Left);
+            for (int i = 0; i < count; i++)
+                dc.DrawRoundedRectangle(Fill(i < filled ? color : "#3a3f48"), null, new Rect(50 + i * (width + 3), y - 3, width, 6), 1.5, 1.5);
+            Text(dc, text, 182, y, SansBold, 8, color, Align.Left);
         }
     }
 
@@ -285,40 +306,6 @@ public sealed class WeatherPanel() : ViewPanel<WeatherView>(300, H, f => Weather
         double x = Forecast(v);
         dc.DrawLine(Line("#57606a"), new Point(x - 10, Y - 8), new Point(x - 10, Y + 8));
         Text(dc, v.Forecast, x, Y, SansBold, 9, v.ForecastColor, Align.Left);
-    }
-}
-
-/// <summary>Gummi und Nässe als Balken, dazu die Streckentemperatur</summary>
-public sealed class GripPanel() : ViewPanel<GripView>(W, H, f => GripView.From(f.Tables?.Weather ?? new()))
-{
-    private const double W = 326, H = 72, Bars = 66;
-
-    /// <summary>Neun Felder, gefüllt bis zur gemeldeten Stufe</summary>
-    internal static void Steps(DrawingContext dc, GripView v, double x, double y, double width, double half) =>
-        Steps(dc, GripView.Reported.Length, v.Level, v.Color, x, y, width, half);
-
-    private static void Steps(DrawingContext dc, int count, int filled, string color, double x, double y, double width, double half)
-    {
-        for (int i = 0; i < count; i++)
-            dc.DrawRoundedRectangle(Fill(i < filled ? color : "#3a3f48"), null, new Rect(x + i * (width + 3), y - half, width, 2 * half), 1.5, 1.5);
-    }
-
-    protected override void Draw(DrawingContext dc, GripView v)
-    {
-        Frame(dc, "#1b1e24", "#3a3f48", 4);
-        Text(dc, "GUMMI", 12, 16, SansBold, 7.5, "#ffffff", Align.Left);
-        Steps(dc, v, Bars, 16, 14, 4.5);
-        Text(dc, v.Name, W - 12, 16, SansBold, 9, v.Color, Align.Right);
-
-        const double width = 22.5;      // sechs Felder, so breit wie die neun darüber
-        Text(dc, "NÄSSE", 12, 37, SansBold, 7.5, "#ffffff", Align.Left);
-        Steps(dc, GripView.WetSteps, v.Wet, v.StateColor, Bars, 37, width, 4.5);
-        double line = Bars + GripView.RainTyres * (width + 3) - 1.5;
-        dc.DrawLine(Line("#ffd33d", 2), new Point(line, 29), new Point(line, 45));
-        Text(dc, v.State, W - 12, 37, SansBold, 9, v.StateColor, Align.Right);
-
-        Text(dc, "Gummi beim Start", 12, 58, Sans, 8, "#8b949e", Align.Left);
-        Text(dc, v.Track, W - 12, 58, SansBold, 8, "#c9d1d9", Align.Right);
     }
 }
 

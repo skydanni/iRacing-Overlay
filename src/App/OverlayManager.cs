@@ -51,7 +51,6 @@ public sealed class OverlayManager
         ["flag"] = () => new FlagPanel(),
         ["inc"] = () => new IncidentPanel(),
         ["keyt"] = () => new KeypadPanel(),
-        ["grip"] = () => new GripPanel(),
         ["alarm"] = () => new AlarmPanel(),
     };
 
@@ -94,6 +93,7 @@ public sealed class OverlayManager
         if (!_windows.TryGetValue(id, out OverlayWindow? w)) return;
         w.Panel.Scale = _settings.Layout[id].Scale / 100.0;
         if (w.Panel is GearPanel gear) gear.AbsStrength = _settings.Options.AbsStrength / 100.0;
+        if (w.Panel is RelativePanel rel) (rel.Rubber, rel.Wetness) = (o.RelativeRubber, o.RelativeWetness);
         if (w.Panel is TrackPanel map) (map.Rotation, map.Flip) = (o.MapRotation, o.MapFlip);
         w.Panel.Alpha = _settings.Active.Overlays[id].Opacity / 100.0;
         UpdateVisibility();

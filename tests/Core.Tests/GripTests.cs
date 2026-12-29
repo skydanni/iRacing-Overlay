@@ -45,8 +45,8 @@ public class GripTests
     public void AnzeigeOhneErfundeneWerte()
     {
         GripView v = GripView.From(new(1, Track: 27.5) { Rubber = 5 });
-        Assert.Equal((5, "MITTEL", "TROCKEN", "Strecke 28°"), (v.Level, v.Name, v.State, v.Track));
-        Assert.Equal((0, "UNBEKANNT", "–", ""), (GripView.From(new()) is var n ? (n.Level, n.Name, n.State, n.Track) : default));
+        Assert.Equal((5, "MITTEL", "TROCKEN"), (v.Level, v.Name, v.State));
+        Assert.Equal((0, "UNBEKANNT", "–"), (GripView.From(new()) is var n ? (n.Level, n.Name, n.State) : default));
         Assert.Equal("#8b949e", GripView.From(new(5) { Rubber = 9 }).Color);
     }
 }
