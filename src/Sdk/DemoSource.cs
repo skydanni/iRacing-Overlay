@@ -129,7 +129,7 @@ public sealed class DemoSource : ICarSource
             License = Lic(new[] { "A 4.12", "B 2.84", "C 3.41" }[k % 3], 1500 + k * 230), ClassColor = "#d4a72c",
             Gap = k == 3 ? null : (3 - k) * 1.7 + 0.2 * Math.Sin(t + k), Laps = k == 0 ? 1 : k == 6 ? -1 : 0,
         }).ToList();
-        return new(new("RACE", 4492 - t, true, classes), new(true, false, near), new(1, 0, 0, 19, 27.5, 0.58),
+        return new(new("RACE", 4492 - t, true, classes), new(true, false, near), new(1, 0, 0, 19, 27.5, 0.58) { Rubber = 5 },
             new("TRAINING", 6953 - t, 1400, 0, 17, "fixed", false, true));
     }
 

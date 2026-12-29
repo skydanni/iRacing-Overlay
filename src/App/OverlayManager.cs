@@ -51,6 +51,7 @@ public sealed class OverlayManager
         ["flag"] = () => new FlagPanel(),
         ["inc"] = () => new IncidentPanel(),
         ["keyt"] = () => new KeypadPanel(),
+        ["grip"] = () => new GripPanel(),
         ["alarm"] = () => new AlarmPanel(),
     };
 

@@ -57,6 +57,26 @@ public readonly record struct WeatherView(string State, string StateColor, strin
     }
 }
 
+/// <summary>Inhalt der Anzeige "Grip" und der Fußzeile im Relative: nur, was iRacing wirklich meldet, keine geschätzte Prozentzahl</summary>
+/// <param name="Level">Gummi 1 bis 9, 0 = unbekannt</param>
+public readonly record struct GripView(int Level, string Name, string Color, string State, string StateColor, string Track)
+{
+    /// <summary>So nennt iRacing die Stufen (SessionTrackRubberState), aufsteigend</summary>
+    public static readonly string[] Reported =
+        ["clean", "slight usage", "low usage", "moderately low usage", "moderate usage", "moderately high usage", "high usage", "extensive usage", "maximum usage"];
+    private static readonly string[] Names = ["SAUBER", "SEHR WENIG", "WENIG", "EHER WENIG", "MITTEL", "EHER VIEL", "VIEL", "SEHR VIEL", "MAXIMAL"];
+
+    public static GripView From(Weather w)
+    {
+        int level = w.Rubber ?? 0;
+        // Auf nasser Strecke hilft das Gummi nicht, deshalb dann ohne Farbe
+        string color = level == 0 || w.Wetness >= 3 ? "#8b949e" : level <= 3 ? "#ffa657" : level <= 6 ? "#ffd33d" : "#3fb950";
+        WeatherView weather = WeatherView.From(w);
+        return new(level, level == 0 ? "UNBEKANNT" : Names[level - 1], color, weather.State, weather.StateColor,
+            w.Track is { } t ? $"Strecke {Formats.Fixed(t, 0)}°" : "");
+    }
+}
+
 /// <summary>Inhalt der Infoleiste (Vorlage: InfoPanel)</summary>
 public readonly record struct InfoView(string Clock, string Remain, string Session, string Sof, string Incidents, string IncidentColor)
 {

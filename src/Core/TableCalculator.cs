@@ -38,7 +38,7 @@ public sealed class TableCalculator
         if (race && drivers.Count > 0) _order.Update(t, drivers.ToLookup(d => d.ClassId, d => d.Index));
 
         Standings? standings = drivers.Count > 0 ? BuildStandings(t, info, session, label, race, drivers) : null;
-        return new(standings, BuildRelative(t, info, race, drivers, standings, ownBest), ReadWeather(t, info), ReadInfo(t, info, label, drivers));
+        return new(standings, BuildRelative(t, info, race, drivers, standings, ownBest), ReadWeather(t, info) with { Rubber = ReadRubber(info["SessionInfo"]["Sessions"], (int)(t.Get("SessionNum") ?? -1)) }, ReadInfo(t, info, label, drivers));
     }
 
     /// <summary>Ein Teilnehmer mit seinen Live-Werten</summary>
@@ -213,6 +213,18 @@ public sealed class TableCalculator
                 Laps = (int)Math.Round((d.Lap ?? 0) + d.Distance!.Value - myProgress - n.Ahead),
             };
         })]);
+    }
+
+    /// <summary>Bei "carry over" geht es mit dem Gummi der Session davor weiter. Dann gilt die letzte Angabe, die eine Stufe nennt.</summary>
+    private static int? ReadRubber(SessionNode sessions, int current)
+    {
+        for (int i = current; i >= 0; i--)
+        {
+            string text = (sessions[i]["SessionTrackRubberState"].Text ?? "").Trim().ToLowerInvariant();
+            if (Array.IndexOf(GripView.Reported, text) is >= 0 and var level) return level + 1;
+            if (text != "carry over") return null;
+        }
+        return null;
     }
 
     private static Weather ReadWeather(ITelemetry t, SessionNode info) => new(

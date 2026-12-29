@@ -96,6 +96,11 @@ und mehr. Es muss nichts installiert werden.
                   vor dir.
    Lap Times      Laufende Runde, Bestrunde, hochgerechnete Zeit.
    Wetter         Streckenzustand und Regenrisiko der Session.
+   Grip           Wie viel Gummi auf der Strecke liegt, in neun Stufen von
+                  sauber bis maximal, dazu Streckentemperatur und Nässe.
+                  iRacing nennt nur das Gummi beim Start der Session, die Stufe
+                  steigt beim Fahren nicht mit. Bei Nässe ist sie grau, weil
+                  das Gummi dann nicht hilft. Steht auch unten im Relative.
    Setup          Nur in der Box sichtbar.
    Renn-Wecker    Erinnert dich zur eingestellten Uhrzeit eine Minute lang an
                   die Registrierung, auch in der Garage. Uhrzeit eintragen:

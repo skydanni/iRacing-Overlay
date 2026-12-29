@@ -107,7 +107,11 @@ public sealed record RelativeRow
 }
 
 /// <param name="Wetness">0 = unbekannt, 1 = trocken bis 7 = extrem nass</param>
-public sealed record Weather(int Wetness = 0, double? Rain = null, double? RainChance = null, double? Air = null, double? Track = null, double? Humidity = null);
+public sealed record Weather(int Wetness = 0, double? Rain = null, double? RainChance = null, double? Air = null, double? Track = null, double? Humidity = null)
+{
+    /// <summary>Gummi auf der Strecke, 1 (sauber) bis 9 (maximal), null = unbekannt. iRacing nennt nur den Stand beim Start der Session.</summary>
+    public int? Rubber { get; init; }
+}
 
 /// <summary>Werte der Infoleiste und das geladene Setup (Vorlage: Source.info)</summary>
 public sealed record SessionInfo(string Session, double? Remain, double? Sof, int? Incidents, int? IncidentLimit, string Setup, bool SetupModified, bool InBox);

@@ -15,7 +15,7 @@ public sealed class SettingsTests : IDisposable
     {
         AppSettings s = new SettingsStore(FilePath).Load();
         Assert.Equal(["Training", "Quali", "Rennen"], s.Profiles.Select(p => p.Name));
-        Assert.Equal(16, s.Active.Overlays.Count);
+        Assert.Equal(17, s.Active.Overlays.Count);
         foreach ((string id, OverlaySettings o) in s.Active.Overlays)
         {
             Assert.True(o.On);
@@ -67,8 +67,8 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal("A", s.ActiveProfile);
         Assert.Equal((200, 10), (s.Layout["gear"].Scale, s.Active.Overlays["gear"].Opacity));
         Assert.Equal(("own", 0, 90), (s.Options.DeltaRef, s.Options.MapRotation, s.Options.PitLoss));
-        Assert.All(s.Profiles, p => Assert.Equal(16, p.Overlays.Count));
-        Assert.Equal(16, s.Layout.Count);
+        Assert.All(s.Profiles, p => Assert.Equal(17, p.Overlays.Count));
+        Assert.Equal(17, s.Layout.Count);
     }
 
     /// <summary>So sah eine Datei aus Schritt 2 aus: Position je Profil, verschoben nur im Training.</summary>

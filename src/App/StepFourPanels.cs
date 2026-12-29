@@ -8,7 +8,7 @@ using IRacingOverlay.Core;
 namespace IRacingOverlay.App;
 
 /// <summary>Inhalt, der nur neu gezeichnet wird, wenn die Tabellen neu berechnet wurden</summary>
-public readonly record struct TableView<T>(T? Data, string Extra = "") where T : class;
+public readonly record struct TableView<T>(T? Data, string Extra = "", GripView Grip = default) where T : class;
 
 /// <summary>Gemeinsames von Standings und Relative</summary>
 public abstract class TablePanel<T>(double width, double height, Func<CarFrame, TableView<T>> build)
@@ -194,13 +194,13 @@ internal static class Logos
     }
 }
 
-/// <summary>Drei Autos vor und drei hinter dem Fahrer (Vorlage: RelativePanel)</summary>
-public sealed class RelativePanel() : TablePanel<Relative>(W, 192,
-    f => f.Tables is { } t ? new(t.Relative, WeatherView.Header(t.Weather)) : default)
+/// <summary>Drei Autos vor und drei hinter dem Fahrer (Vorlage: RelativePanel), darunter der Grip</summary>
+public sealed class RelativePanel() : TablePanel<Relative>(W, 192 + Foot,
+    f => f.Tables is { } t ? new(t.Relative, WeatherView.Header(t.Weather), GripView.From(t.Weather)) : default)
 {
-    private const double W = 440, RowHeight = 22, Top = 30;
+    private const double W = 440, RowHeight = 22, Top = 30, Foot = 20;
 
-    protected override void Fit(TableView<Relative> v) => Resize(W, Top + Math.Max(1, v.Data?.Rows.Count ?? 0) * RowHeight + 8);
+    protected override void Fit(TableView<Relative> v) => Resize(W, Top + Math.Max(1, v.Data?.Rows.Count ?? 0) * RowHeight + 8 + Foot);
 
     protected override void Draw(DrawingContext dc, TableView<Relative> v)
     {
@@ -209,6 +209,15 @@ public sealed class RelativePanel() : TablePanel<Relative>(W, 192,
         Box(dc, 8, head - 6, 11, head + 6, 1.5, "#e5534b");
         Text(dc, "RELATIVE", 16, head, SansBold, 8, "#ffffff", Align.Left);
         Text(dc, v.Extra ?? "", W - 10, head, SansBold, 8, "#c9d1d9", Align.Right);
+        if (v.Grip.Name is not null)
+        {
+            double foot = BaseHeight - 14;
+            dc.DrawLine(Line("#3a3f48"), new Point(8, foot - 11), new Point(W - 8, foot - 11));
+            Text(dc, "GUMMI", 10, foot, SansBold, 7, "#8b949e", Align.Left);
+            GripPanel.Steps(dc, v.Grip, 50, foot, 11, 3);
+            Text(dc, v.Grip.Name, 182, foot, SansBold, 8, v.Grip.Color, Align.Left);
+            Text(dc, v.Grip.State, W - 10, foot, SansBold, 8, v.Grip.StateColor, Align.Right);
+        }
         if (v.Data is not { Rows.Count: > 0 } data)
         {
             Text(dc, "keine Daten", W / 2, Top + 11, SansBold, 9, "#8b949e");
@@ -276,6 +285,30 @@ public sealed class WeatherPanel() : ViewPanel<WeatherView>(300, H, f => Weather
         double x = Forecast(v);
         dc.DrawLine(Line("#57606a"), new Point(x - 10, Y - 8), new Point(x - 10, Y + 8));
         Text(dc, v.Forecast, x, Y, SansBold, 9, v.ForecastColor, Align.Left);
+    }
+}
+
+/// <summary>Gummi auf der Strecke, Streckentemperatur und Nässe</summary>
+public sealed class GripPanel() : ViewPanel<GripView>(300, H, f => GripView.From(f.Tables?.Weather ?? new()))
+{
+    private const double W = 300, H = 48;
+
+    /// <summary>Neun Felder, gefüllt bis zur gemeldeten Stufe</summary>
+    internal static void Steps(DrawingContext dc, GripView v, double x, double y, double width, double half)
+    {
+        for (int i = 0; i < GripView.Reported.Length; i++)
+            dc.DrawRoundedRectangle(Fill(i < v.Level ? v.Color : "#3a3f48"), null, new Rect(x + i * (width + 3), y - half, width, 2 * half), 1.5, 1.5);
+    }
+
+    protected override void Draw(DrawingContext dc, GripView v)
+    {
+        Frame(dc, "#1b1e24", "#3a3f48", 4);
+        Text(dc, "GRIP", 12, 16, SansBold, 9, "#ffffff", Align.Left);
+        Steps(dc, v, 48, 16, 14, 4.5);
+        Text(dc, v.Name, W - 12, 16, SansBold, 9, v.Color, Align.Right);
+        Text(dc, "Gummi beim Start", 12, 34, Sans, 8, "#8b949e", Align.Left);
+        Text(dc, v.State, W - 12, 34, SansBold, 8, v.StateColor, Align.Right);
+        Text(dc, v.Track, W - 24 - TextWidth(v.State, SansBold, 8), 34, SansBold, 8, "#c9d1d9", Align.Right);
     }
 }
 
