@@ -288,27 +288,37 @@ public sealed class WeatherPanel() : ViewPanel<WeatherView>(300, H, f => Weather
     }
 }
 
-/// <summary>Gummi auf der Strecke, Streckentemperatur und Nässe</summary>
-public sealed class GripPanel() : ViewPanel<GripView>(300, H, f => GripView.From(f.Tables?.Weather ?? new()))
+/// <summary>Gummi und Nässe als Balken, dazu die Streckentemperatur</summary>
+public sealed class GripPanel() : ViewPanel<GripView>(W, H, f => GripView.From(f.Tables?.Weather ?? new()))
 {
-    private const double W = 300, H = 48;
+    private const double W = 326, H = 72, Bars = 66;
 
     /// <summary>Neun Felder, gefüllt bis zur gemeldeten Stufe</summary>
-    internal static void Steps(DrawingContext dc, GripView v, double x, double y, double width, double half)
+    internal static void Steps(DrawingContext dc, GripView v, double x, double y, double width, double half) =>
+        Steps(dc, GripView.Reported.Length, v.Level, v.Color, x, y, width, half);
+
+    private static void Steps(DrawingContext dc, int count, int filled, string color, double x, double y, double width, double half)
     {
-        for (int i = 0; i < GripView.Reported.Length; i++)
-            dc.DrawRoundedRectangle(Fill(i < v.Level ? v.Color : "#3a3f48"), null, new Rect(x + i * (width + 3), y - half, width, 2 * half), 1.5, 1.5);
+        for (int i = 0; i < count; i++)
+            dc.DrawRoundedRectangle(Fill(i < filled ? color : "#3a3f48"), null, new Rect(x + i * (width + 3), y - half, width, 2 * half), 1.5, 1.5);
     }
 
     protected override void Draw(DrawingContext dc, GripView v)
     {
         Frame(dc, "#1b1e24", "#3a3f48", 4);
-        Text(dc, "GRIP", 12, 16, SansBold, 9, "#ffffff", Align.Left);
-        Steps(dc, v, 48, 16, 14, 4.5);
+        Text(dc, "GUMMI", 12, 16, SansBold, 7.5, "#ffffff", Align.Left);
+        Steps(dc, v, Bars, 16, 14, 4.5);
         Text(dc, v.Name, W - 12, 16, SansBold, 9, v.Color, Align.Right);
-        Text(dc, "Gummi beim Start", 12, 34, Sans, 8, "#8b949e", Align.Left);
-        Text(dc, v.State, W - 12, 34, SansBold, 8, v.StateColor, Align.Right);
-        Text(dc, v.Track, W - 24 - TextWidth(v.State, SansBold, 8), 34, SansBold, 8, "#c9d1d9", Align.Right);
+
+        const double width = 22.5;      // sechs Felder, so breit wie die neun darüber
+        Text(dc, "NÄSSE", 12, 37, SansBold, 7.5, "#ffffff", Align.Left);
+        Steps(dc, GripView.WetSteps, v.Wet, v.StateColor, Bars, 37, width, 4.5);
+        double line = Bars + GripView.RainTyres * (width + 3) - 1.5;
+        dc.DrawLine(Line("#ffd33d", 2), new Point(line, 29), new Point(line, 45));
+        Text(dc, v.State, W - 12, 37, SansBold, 9, v.StateColor, Align.Right);
+
+        Text(dc, "Gummi beim Start", 12, 58, Sans, 8, "#8b949e", Align.Left);
+        Text(dc, v.Track, W - 12, 58, SansBold, 8, "#c9d1d9", Align.Right);
     }
 }
 

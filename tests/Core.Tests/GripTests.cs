@@ -29,6 +29,19 @@ public class GripTests
     }
 
     [Fact]
+    public void NaesseAlsBalken()
+    {
+        string[] names = ["TROCKEN", "FAST TROCKEN", "LEICHT FEUCHT", "FEUCHT", "NASS", "SEHR NASS", "EXTREM NASS"];
+        for (int wet = 1; wet <= 7; wet++)
+        {
+            GripView v = GripView.From(new(wet));
+            Assert.Equal((names[wet - 1], wet - 1), (v.State, v.Wet));
+            Assert.Equal(wet >= 5, v.Wet > GripView.RainTyres);     // rechts vom Strich erst ab "moderately wet"
+        }
+        foreach (int wet in new[] { -1, 0, 8 }) Assert.Equal(("–", 0), (GripView.From(new(wet)).State, GripView.From(new(wet)).Wet));
+    }
+
+    [Fact]
     public void AnzeigeOhneErfundeneWerte()
     {
         GripView v = GripView.From(new(1, Track: 27.5) { Rubber = 5 });

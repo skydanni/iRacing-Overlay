@@ -61,6 +61,16 @@ public readonly record struct WeatherView(string State, string StateColor, strin
 /// <param name="Level">Gummi 1 bis 9, 0 = unbekannt</param>
 public readonly record struct GripView(int Level, string Name, string Color, string State, string StateColor, string Track)
 {
+    /// <summary>Gefüllte Felder im Nässe-Balken: 0 = trocken oder unbekannt, 6 = extrem nass</summary>
+    public int Wet { get; init; }
+
+    /// <summary>Felder im Nässe-Balken, und nach wie vielen der Strich für Regenreifen sitzt.
+    /// Der Strich ist ein Richtwert (ab "moderately wet"), iRacing nennt keine Grenze.</summary>
+    public const int WetSteps = 6, RainTyres = 3;
+
+    /// <summary>TrackWetness 1 bis 7, feiner benannt als in der Anzeige "Wetter"</summary>
+    private static readonly string[] WetNames = ["TROCKEN", "FAST TROCKEN", "LEICHT FEUCHT", "FEUCHT", "NASS", "SEHR NASS", "EXTREM NASS"];
+
     /// <summary>So nennt iRacing die Stufen (SessionTrackRubberState), aufsteigend</summary>
     public static readonly string[] Reported =
         ["clean", "slight usage", "low usage", "moderately low usage", "moderate usage", "moderately high usage", "high usage", "extensive usage", "maximum usage"];
@@ -72,8 +82,9 @@ public readonly record struct GripView(int Level, string Name, string Color, str
         // Auf nasser Strecke hilft das Gummi nicht, deshalb dann ohne Farbe
         string color = level == 0 || w.Wetness >= 3 ? "#8b949e" : level <= 3 ? "#ffa657" : level <= 6 ? "#ffd33d" : "#3fb950";
         WeatherView weather = WeatherView.From(w);
-        return new(level, level == 0 ? "UNBEKANNT" : Names[level - 1], color, weather.State, weather.StateColor,
-            w.Track is { } t ? $"Strecke {Formats.Fixed(t, 0)}°" : "");
+        bool known = w.Wetness is >= 1 and <= 7;
+        return new(level, level == 0 ? "UNBEKANNT" : Names[level - 1], color, known ? WetNames[(int)w.Wetness - 1] : weather.State, weather.StateColor,
+            w.Track is { } t ? $"Strecke {Formats.Fixed(t, 0)}°" : "") { Wet = known ? (int)w.Wetness - 1 : 0 };
     }
 }
 

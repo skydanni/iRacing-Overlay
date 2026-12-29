@@ -23,7 +23,7 @@ public sealed record OverlayInfo(string Id, string Name, int X, int Y, int Opaci
         new("inc", "Vorfall", 240, 160),
         new("keyt", "Keypad-Leiste", 860, 20),
         new("alarm", "Renn-Wecker", 540, 90, 90),
-        new("grip", "Grip", 360, 770),
+        new("grip", "Grip", 360, 746),
     ];
 }
 
