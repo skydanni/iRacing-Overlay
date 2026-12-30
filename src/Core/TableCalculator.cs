@@ -34,7 +34,10 @@ public sealed class TableCalculator
         string label = Labels.GetValueOrDefault(type.ToLowerInvariant()) ?? (type.Length > 0 ? type.ToUpperInvariant() : "SESSION");
         bool race = type.Equals("race", StringComparison.OrdinalIgnoreCase);
         List<Driver> drivers = ReadDrivers(t, info);
-        foreach (Driver d in drivers) _history.Update(d, t.Get("SessionTime"));
+        // Eigener Boxenservice: fehlen die Werte bei einem Auto, gilt die Regel für Gegner
+        TyreService? service = t.Get("PitSvFlags") is { } flags && t.Get("PitstopActive") is { } active
+            ? new(active > 0, (int)flags, t.Get("IsOnTrack") is > 0, race) : null;
+        foreach (Driver d in drivers) _history.Update(d, t.Get("SessionTime"), d.Me ? service : null);
         if (race && drivers.Count > 0) _order.Update(t, drivers.ToLookup(d => d.ClassId, d => d.Index));
 
         Standings? standings = drivers.Count > 0 ? BuildStandings(t, info, session, label, race, drivers) : null;
@@ -118,7 +121,7 @@ public sealed class TableCalculator
                         Index = d.Index, Car = d.Data["CarScreenName"].Text ?? "", Number = d.Number, Name = d.Name, License = d.License, Me = d.Me,
                         Gain = race ? start - live : null,
                         WetTyres = d.WetTyres,
-                        TyreLaps = d.Lap is >= 0 and var lap ? Math.Max(0, lap - (_history.PitExitLap(d.Index) ?? 0)) : null,
+                        TyreLaps = d.Lap is >= 0 and var lap ? Math.Max(0, lap - _history.TyresSince(d.Index)) : null,
                         Best = Positive(t.Get("CarIdxBestLapTime", d.Index)) ?? Positive(result["FastestTime"].Number),
                         Last = Positive(t.Get("CarIdxLastLapTime", d.Index)) ?? Positive(result["LastTime"].Number),
                         Status = _history.Towed(d.Index) ? "TOW" : d.OnPitRoad ? "PIT" : "",
@@ -249,6 +252,7 @@ public sealed class TableCalculator
     {
         private sealed class Car
         {
+            public readonly TyreWatch Tyres = new();
             public int? ExitLap;
             public bool WasOnPitRoad, WasOnTrack, Tow;
             public double? StallStart, Stand;
@@ -258,13 +262,15 @@ public sealed class TableCalculator
 
         public void Reset() => _cars.Clear();
         public int? PitExitLap(int i) => _cars.GetValueOrDefault(i)?.ExitLap;
+        public int TyresSince(int i) => _cars.GetValueOrDefault(i)?.Tyres.Since ?? 0;
         public bool Towed(int i) => _cars.GetValueOrDefault(i)?.Tow ?? false;
         public double? StandTime(int i) => _cars.GetValueOrDefault(i)?.Stand;
 
-        public void Update(Driver d, double? sessionTime)
+        public void Update(Driver d, double? sessionTime, TyreService? service)
         {
             if (!_cars.TryGetValue(d.Index, out Car? c)) _cars[d.Index] = c = new();
-            if (c.WasOnPitRoad && !d.OnPitRoad) c.ExitLap = d.Lap ?? -1;        // vermutlich mit neuen Reifen
+            if (c.WasOnPitRoad && !d.OnPitRoad) c.ExitLap = d.Lap ?? -1;
+            c.Tyres.Update(new(d.Lap, d.OnPitRoad, d.Surface == 1, d.Surface != -1, d.WetTyres, service));
             c.WasOnPitRoad = d.OnPitRoad;
             if (d.Surface == 1)
             {

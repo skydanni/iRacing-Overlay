@@ -83,6 +83,10 @@ und mehr. Es muss nichts installiert werden.
    Standings      Spitze und dein Umfeld. D = Trockenreifen, W = Regen.
                   Im Rennen ändern sich die Plätze sofort beim Überholen,
                   nach dem Rennen gilt der Endstand von iRacing.
+                  Zahl neben den Reifen = Runden damit. Bei dir geht sie auf
+                  0, wenn alle vier gewechselt wurden. Bei Gegnern meldet
+                  iRacing den Wechsel nicht: Nach einem Halt am Boxenplatz
+                  beginnt sie neu, nach einer Durchfahrt nicht.
    Relative       3 Autos vor und 3 hinter dir. Nur im Rennen:
                   Name rot = eine Runde vor dir, blau = eine Runde zurück.
                   Gummi: Stand beim Start der Session in neun Stufen, mehr

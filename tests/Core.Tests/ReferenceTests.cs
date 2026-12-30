@@ -6,7 +6,7 @@ using Xunit;
 namespace IRacingOverlay.Tests;
 
 /// <summary>Vergleich mit Werten aus dem Python-Original (tests/referenzwerte.py).</summary>
-public class ReferenceTests
+public partial class ReferenceTests
 {
     private static List<JsonElement> Load(string name) =>
         [.. File.ReadLines(Path.Combine(AppContext.BaseDirectory, "referenz", name)).Select(l => JsonDocument.Parse(l).RootElement)];
@@ -148,8 +148,17 @@ public class ReferenceTests
             arrays.TryGetProperty(name, out JsonElement a) && i >= 0 && i < a.GetArrayLength() ? Value(a[i]) : null;
     }
 
+    [System.Text.RegularExpressions.GeneratedRegex(@"/stand/classes/\d+/rows/\d+/11$")]
+    private static partial System.Text.RegularExpressions.Regex TyreLaps();
+
     private static void SameJson(JsonElement a, JsonElement b, string at)
     {
+        // Reifenrunden bewusst anders als das Original (TyreWatchTests), nur ob es eine Zahl gibt
+        if (TyreLaps().IsMatch(at))
+        {
+            Assert.True(a.ValueKind == b.ValueKind, $"{at}: {b} statt {a}");
+            return;
+        }
         if (a.ValueKind == JsonValueKind.Object && b.ValueKind == JsonValueKind.Object)
             foreach (JsonProperty p in a.EnumerateObject()) SameJson(p.Value, b.GetProperty(p.Name), at + "/" + p.Name);
         else if (a.ValueKind == JsonValueKind.Array && b.ValueKind == JsonValueKind.Array)
