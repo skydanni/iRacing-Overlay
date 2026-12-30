@@ -8,7 +8,7 @@ Anzeigen für iRacing unter Windows: Delta, Gang, Sprit, Rangliste, Streckenkart
 
 **[⬇ Herunterladen](https://github.com/skydanni/iRacing-Overlay/releases)** · **[Ausführliche Anleitung im Wiki](https://github.com/skydanni/iRacing-Overlay/wiki)**
 
-> **Hinweis:** Version 1.6 ist eine Vorabversion. Der neue Rundenzähler für die Reifen ist im Spiel noch nicht getestet.
+> **Hinweis:** Version 1.7 ist eine Vorabversion. Der Rundenzähler für die Reifen und das neue Aussehen von Vorfall und Renn-Wecker sind im Spiel noch nicht getestet.
 
 ## Was es kann
 

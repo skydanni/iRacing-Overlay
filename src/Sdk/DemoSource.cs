@@ -74,7 +74,7 @@ public sealed class DemoSource : ICarSource
         double since = t % 24, my = Wrap(t / 90), distance = Math.Max(15, 520 - since * 28);
         return new(track, radar, flag is null ? null : new(flag, flag is "YELLOW" or "BLUE" or "CHECKERED"), since > 18 ? null : new()
         {
-            Place = 9, Number = "33", Name = "M. Weber", Class = "GT3", Distance = distance, Status = "OFF TRACK", Material = "GRAVEL", Duration = since,
+            Place = 9, Number = "33", Name = "M. Weber", Class = "GT3", ClassColor = "#d4a72c", MyPlace = 6, Distance = distance, Status = "OFF TRACK", Material = "GRAVEL", Duration = since,
             Mine = my, His = Wrap(my + distance / 4000), TrackLength = 4000,
         });
     }

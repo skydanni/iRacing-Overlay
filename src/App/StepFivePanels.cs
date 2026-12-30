@@ -294,10 +294,11 @@ public sealed class FlagPanel() : MovingPanel<FlagState>(W, H, 30, f => f.Around
 /// <summary>Was der Vorfall zum Zeichnen braucht: Warnung und Streckenform</summary>
 public sealed record IncidentScene(Incident Incident, IReadOnlyList<MapPoint>? Shape);
 
-/// <summary>Warnung vor einem Auto voraus, mit Streckenausschnitt (Vorlage: IncidentPanel)</summary>
+/// <summary>Warnung vor einem Auto voraus. Aufbau wie die Tabellen, Streckenausschnitt wie auf der Streckenkarte (Entwurf B, bewusst anders als die Vorlage)</summary>
 public sealed class IncidentPanel() : MovingPanel<IncidentScene>(W, H, 60, f => f.Around is { Incident: { } i } a ? new(i, a.Track.Shape) : null)
 {
-    private const double W = 240, H = 210, Head = 30, MinSpan = 350;      // mindestens so viele Meter zeigen
+    private const double W = 250, H = 178, Head = 32, Low = 148, MinSpan = 300;      // mindestens so viele Meter zeigen
+    private const double Left = 22, Right = W - 22, Top = 80, Bottom = Low - 19;      // Platz für den Ausschnitt
     private static readonly double[] Weights = [1, 4, 7, 10, 7, 4, 1];
 
     private IReadOnlyList<MapPoint>? _shape;
@@ -309,81 +310,80 @@ public sealed class IncidentPanel() : MovingPanel<IncidentScene>(W, H, 60, f => 
     protected override void Draw(DrawingContext dc, IncidentScene d)
     {
         Incident i = d.Incident;
-        string color = i.Status == "STOPPED" ? "#e5534b" : "#f5c518";
-        var body = new Rect(0.75, 0.75, W - 1.5, H - 1.5);
-        dc.DrawRoundedRectangle(Fill("#2b2d31"), Line("#141518", 1.5), body, 9, 9);
-        dc.PushClip(new RectangleGeometry(Rect.Inflate(body, -0.75, -0.75), 8.5, 8.5));
-        dc.DrawRectangle(Fill(color), null, new Rect(0, 0, W, Head));
-        dc.Pop();
-        dc.DrawLine(Line("#45484e", 1.2), new Point(8, H - 54), new Point(W - 8, H - 54));
+        string color = i.Status == "STOPPED" ? "#e5534b" : "#ffd33d";
+        Frame(dc, "#1b1e24", "#3a3f48", 6);
+        dc.DrawLine(Line("#3a3f48"), new Point(8, Head), new Point(W - 8, Head));
+        dc.DrawLine(Line("#3a3f48"), new Point(8, Low), new Point(W - 8, Low));
 
-        double right = W - 12;
+        dc.DrawRoundedRectangle(Fill(color), null, new Rect(9, 11, 3, 13), 1.5, 1.5);
+        Text(dc, "VORFALL VORAUS", 17, 17.5, SansBold, 8, "#ffffff", Align.Left);
+        Text(dc, Formats.Fixed(i.Distance, 0) + " m", W - 10, 17.5, Mono, 11, color, Align.Right);
+
+        // Fahrer wie im Relative
+        const double y = 47;
+        dc.DrawRoundedRectangle(Fill("#2d333b"), null, new Rect(9, y - 9, 26, 18), 4, 4);
+        Text(dc, Place(i.Place), 22, y, Mono, 9, "#ffffff");
+        Text(dc, "#" + i.Number, 42, y, Mono, 8, "#8b949e", Align.Left);
+        double from = Math.Max(68, 48 + TextWidth("#" + i.Number, Mono, 8)), to = W - 10;
         if (i.Class.Length > 0)
         {
-            double w = TextWidth(i.Class, SansBold, 7);
-            dc.DrawRoundedRectangle(Fill("#111111"), null, new Rect(W - 19 - w, Head / 2 - 6, w + 10, 13), 2, 2);
-            Text(dc, i.Class, W - 14, Head / 2 + 0.5, SansBold, 7, color, Align.Right);
-            right = W - 24 - w;
+            double w = TextWidth(i.Class, SansBold, 8);
+            Text(dc, i.Class, W - 10, y, SansBold, 8, "#c9d1d9", Align.Right);
+            dc.DrawRoundedRectangle(Fill(i.ClassColor), null, new Rect(W - 17 - w, y - 7, 3, 14), 1.5, 1.5);
+            to = W - 24 - w;
         }
-        // Lange Namen kürzen, statt in das Klassenschild zu laufen
-        string name = $"P{i.Place?.ToString(CultureInfo.InvariantCulture) ?? "–"} · #{i.Number} {i.Name}";
-        while (name.Length > 8 && TextWidth(name, SansBold, 9) > right - 12) name = name.TrimEnd('…')[..^1].TrimEnd() + "…";
-        Text(dc, name, 12, Head / 2, SansBold, 9, "#111111", Align.Left);
+        // Lange Namen kürzen, statt in die Klasse zu laufen
+        string name = i.Name;
+        while (name.Length > 3 && TextWidth(name, SansBold, 9) > to - from) name = name.TrimEnd('…')[..^1].TrimEnd() + "…";
+        Text(dc, name, from, y, SansBold, 9, "#ffffff", Align.Left);
 
         Road(dc, d, color);
 
-        const double low = H - 28;
-        string meters = Formats.Fixed(i.Distance, 0);
-        Text(dc, meters, 12, low, SansBold, 19, "#ffffff", Align.Left);
-        Text(dc, "m", 15 + TextWidth(meters, SansBold, 19), low + 5, SansBold, 8, "#c9d1d9", Align.Left);
-        Text(dc, i.Status, W - 12, low - 8, SansBold, 9, color, Align.Right);
+        const double low = (Low + H) / 2 - 1;
         int seconds = (int)i.Duration;
-        Text(dc, (i.Material.Length > 0 ? i.Material + " · " : "") + string.Create(CultureInfo.InvariantCulture, $"{seconds / 60}:{seconds % 60:00}"),
-            W - 12, low + 8, SansBold, 7, "#9aa0a8", Align.Right);
+        Text(dc, i.StatusText, 10, low, SansBold, 8, color, Align.Left);
+        Text(dc, (i.MaterialText.Length > 0 ? i.MaterialText + "  " : "") + string.Create(CultureInfo.InvariantCulture, $"{seconds / 60}:{seconds % 60:00}"),
+            W - 10, low, Mono, 8, "#8b949e", Align.Right);
     }
+
+    private static string Place(int? place) => place?.ToString(CultureInfo.InvariantCulture) ?? "–";
 
     private void Road(DrawingContext dc, IncidentScene d, string color)
     {
         Incident i = d.Incident;
         if (!ReferenceEquals(d.Shape, _shape) || (d.Shape is not null && _smooth.Length == 0)) Smooth(d.Shape);
         // Ohne Karte ein gerades Stück
-        Point P(double share) => _smooth.Length > 0 ? OnCurve(share) : new(0, -(share - i.Mine + 0.5 - Math.Floor(share - i.Mine + 0.5) - 0.5) * i.TrackLength);
+        Point P(double share) => _smooth.Length > 0 ? OnCurve(share) : new((share - i.Mine + 0.5 - Math.Floor(share - i.Mine + 0.5) - 0.5) * i.TrackLength, 0);
 
-        double extra = Math.Max(0, MinSpan - i.Distance - 115);
-        double back = (45 + extra * 0.4) / i.TrackLength, ahead = (70 + extra * 0.6) / i.TrackLength, span = i.His - i.Mine - Math.Floor(i.His - i.Mine);
+        double extra = Math.Max(0, MinSpan - i.Distance - 90);
+        double back = (40 + extra * 0.4) / i.TrackLength, ahead = (50 + extra * 0.6) / i.TrackLength, span = i.His - i.Mine - Math.Floor(i.His - i.Mine);
         Point me = P(i.Mine), him = P(i.His);
-        // So drehen, dass das andere Auto oben ist
-        double angle = (him - me).Length > 1e-9 ? Math.Atan2(him.X - me.X, -(him.Y - me.Y)) : 0;
+        // So drehen, dass es nach rechts geht
+        double angle = (him - me).Length > 1e-9 ? Math.Atan2(him.Y - me.Y, him.X - me.X) : 0;
         (double sin, double cos) = Math.SinCos(-angle);
         Point Turn(Point q) => new((q.X - me.X) * cos - (q.Y - me.Y) * sin, (q.X - me.X) * sin + (q.Y - me.Y) * cos);
 
         const int n = 120;
         Point[] line = [.. Enumerable.Range(0, n + 1).Select(q => Turn(P(i.Mine - back + (span + back + ahead) * q / n)))];
         double x0 = line.Min(q => q.X), x1 = line.Max(q => q.X), y0 = line.Min(q => q.Y), y1 = line.Max(q => q.Y);
-        const double pad = 16, left = 10, top = Head + 8, width = W - 20, height = H - 60 - top;
-        double zoom = Math.Min((width - 2 * pad) / Math.Max(x1 - x0, 1e-9), (height - 2 * pad) / Math.Max(y1 - y0, 1e-9));
-        Point Screen(Point q) => new(left + width / 2 + (q.X - (x0 + x1) / 2) * zoom, top + height / 2 + (q.Y - (y0 + y1) / 2) * zoom);
+        double zoom = Math.Min((Right - Left) / Math.Max(x1 - x0, 1e-9), (Bottom - Top) / Math.Max(y1 - y0, 1e-9));
+        Point Screen(Point q) => new((Left + Right) / 2 + (q.X - (x0 + x1) / 2) * zoom, (Top + Bottom) / 2 + (q.Y - (y0 + y1) / 2) * zoom);
 
         StreamGeometry road = Path([.. line.Select(Screen)]);
-        dc.DrawGeometry(null, RoundLine("#ebebeb", 18), road);
-        dc.DrawGeometry(null, RoundLine("#111111", 12), road);
+        dc.DrawGeometry(null, RoundLine("#000000", 9), road);
+        dc.DrawGeometry(null, RoundLine("#f0f0f0", 4.5), road);
 
         Point at = Screen(Turn(him)), mine = Screen(Turn(me));
-        double r = 12 + 1.5 * Math.Sin(Now * 6);
-        for (int q = 0; q < 8; q++)         // drehender Strichkreis
-        {
-            double from = (q * 45 + Now * 110) % 360 * Math.PI / 180, to = from + 24 * Math.PI / 180;
-            Point On(double a) => new(at.X + r * Math.Cos(a), at.Y + r * Math.Sin(a));
-            dc.DrawGeometry(null, Line(color, 2.2), Path([On(from), On((from + to) / 2), On(to)]));
-        }
-        dc.DrawEllipse(Fill(color), null, at, 6.5, 6.5);
-        dc.DrawEllipse(Fill("#ffffff"), null, mine, 5.5, 5.5);
-        // Beschriftung dorthin, wo sie nicht auf der Straße liegt, am liebsten rechts
-        Point[] shown = [.. line.Select(Screen)];
-        double Room(double x) => shown.Min(q => (q - new Point(mine.X + x, mine.Y)).Length);
-        double[] spots = [23, -23, 34, -34];
-        int spot = Array.FindIndex(spots, x => Room(x) >= 19);
-        Text(dc, "YOU", mine.X + (spot < 0 ? spots.MaxBy(Room) : spots[spot]), mine.Y, SansBold, 6, "#c9d1d9");
+        dc.DrawEllipse(Fill("#000000"), null, mine, 11, 11);
+        dc.DrawEllipse(Fill("#ffffff"), null, mine, 9.5, 9.5);
+        Text(dc, Place(i.MyPlace), mine.X, mine.Y, SansBold, 7.5, "#000000");
+        dc.PushOpacity(0.28);       // ruhiger, atmender Schein
+        double glow = 15 + 1.5 * Math.Sin(Now * 4);
+        dc.DrawEllipse(Fill(color), null, at, glow, glow);
+        dc.Pop();
+        dc.DrawEllipse(Fill("#000000"), null, at, 11, 11);
+        dc.DrawEllipse(Fill(color), null, at, 9.5, 9.5);
+        Text(dc, Place(i.Place), at.X, at.Y, SansBold, 7.5, "#000000");
     }
 
     /// <summary>Messpunkte einmal glätten, damit der vergrößerte Ausschnitt nicht zittert</summary>

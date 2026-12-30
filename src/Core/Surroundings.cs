@@ -35,11 +35,21 @@ public sealed record Incident
     public string Number { get; init; } = "";
     public string Name { get; init; } = "";
     public string Class { get; init; } = "";
+    public string ClassColor { get; init; } = "#c9d1d9";
+    /// <summary>Platz des Fahrers selbst</summary>
+    public int? MyPlace { get; init; }
     /// <summary>Meter voraus</summary>
     public double Distance { get; init; }
     /// <summary>OFF TRACK, STOPPED oder SLOW</summary>
     public string Status { get; init; } = "";
     public string Material { get; init; } = "";
+    /// <summary>Status und Untergrund, wie sie in der Anzeige stehen</summary>
+    public string StatusText => Status switch { "OFF TRACK" => "NEBEN DER STRECKE", "STOPPED" => "STEHT", "SLOW" => "LANGSAM", _ => Status };
+    public string MaterialText => Material switch
+    {
+        "CONCRETE" => "BETON", "DIRT" => "ERDE", "PAINT" => "FARBE", "KERB" => "KERB", "GRASS" => "GRAS", "GRAVEL" => "KIES",
+        "GRASSCRETE" => "RASENGITTER", "ASTROTURF" => "KUNSTRASEN", _ => Material,
+    };
     /// <summary>Sekunden</summary>
     public double Duration { get; init; }
     /// <summary>Streckenanteile des Fahrers und des anderen Autos</summary>
@@ -209,7 +219,8 @@ public sealed class SurroundingsCalculator
         _incidentAt = now;
         return _incident = new()
         {
-            Place = row.Position > 0 ? row.Position : null, Number = row.Number, Name = Cut(shown, 16), Class = Cut(table.Name, 8),
+            Place = row.Position > 0 ? row.Position : null, Number = row.Number, Name = Cut(shown, 16), Class = Cut(table.Name, 8), ClassColor = table.Color,
+            MyPlace = standings.Classes.SelectMany(c => c.Rows).FirstOrDefault(r => r.Index == me)?.Position is > 0 and var place ? place : null,
             Distance = b.Distance, Status = b.Status, Duration = b.Duration, Mine = mine!.Value, His = b.At, TrackLength = _length,
             Material = b.Status == "OFF TRACK" && material > 0 ? Materials.FirstOrDefault(m => material <= m.To).Name ?? "" : "",
         };

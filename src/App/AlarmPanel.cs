@@ -4,11 +4,11 @@ using System.Windows.Media;
 
 namespace IRacingOverlay.App;
 
-/// <summary>Einblendung des Renn-Weckers</summary>
+/// <summary>Einblendung des Renn-Weckers, aufgebaut wie die Tabellen. Pink, damit sie nicht wie eine Warnung aussieht.</summary>
 public sealed class AlarmPanel() : DrawnPanel(W, H)
 {
-    private const double W = 340, H = 132, Head = 34;
-    private const string Example = "20:45", Yellow = "#f5c518";
+    private const double W = 300, H = 86, Head = 32;
+    private const string Example = "20:45";
 
     private string _time = Example;
 
@@ -25,18 +25,11 @@ public sealed class AlarmPanel() : DrawnPanel(W, H)
 
     protected override void Draw(DrawingContext dc)
     {
-        var body = new Rect(0.75, 0.75, W - 1.5, H - 1.5);
-        dc.DrawRoundedRectangle(Fill("#2b2d31"), Line("#141518", 1.5), body, 9, 9);
-        dc.PushClip(new RectangleGeometry(Rect.Inflate(body, -0.75, -0.75), 8.5, 8.5));
-        dc.DrawRectangle(Fill(Yellow), null, new Rect(0, 0, W, Head));
-        dc.Pop();
-        Text(dc, "RENN-WECKER", 14, Head / 2, SansBold, 11, "#111111", Align.Left);
-        Text(dc, "Fürs Rennen registrieren!", W / 2, 68, SansBold, 17, "#ffffff");
-
-        const double low = 101;
-        double before = TextWidth("Es ist ", Sans, 11), clock = TextWidth(_time, Mono, 14), x = (W - before - clock - TextWidth(" Uhr", Sans, 11)) / 2;
-        Text(dc, "Es ist ", x, low, Sans, 11, "#c9d1d9", Align.Left);
-        Text(dc, _time, x + before, low, Mono, 14, Yellow, Align.Left);
-        Text(dc, " Uhr", x + before + clock, low, Sans, 11, "#c9d1d9", Align.Left);
+        Frame(dc, "#1b1e24", "#3a3f48", 6);
+        dc.DrawRoundedRectangle(Fill("#e0379b"), null, new Rect(9, 11, 3, 13), 1.5, 1.5);
+        Text(dc, "RENN-WECKER", 17, 17.5, SansBold, 8, "#ffffff", Align.Left);
+        Text(dc, _time, W - 10, 17.5, Mono, 11, "#ffffff", Align.Right);
+        dc.DrawLine(Line("#3a3f48"), new Point(8, Head), new Point(W - 8, Head));
+        Text(dc, "Fürs Rennen registrieren", W / 2, (Head + H) / 2 - 1, SansBold, 13, "#ffffff");
     }
 }
