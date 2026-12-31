@@ -4,6 +4,8 @@ namespace IRacingOverlay.Core;
 public sealed record CarFrame
 {
     public bool OnTrack { get; init; }
+    /// <summary>Kennung des eigenen Autos (CarID), null = noch nicht bekannt</summary>
+    public string? Car { get; init; }
 
     public int? Gear { get; init; }
     public double? Kmh { get; init; }

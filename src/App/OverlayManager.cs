@@ -60,9 +60,15 @@ public sealed class OverlayManager
 
     public void Start()
     {
+        ApplyLayout();
+        _check.Start();
+    }
+
+    /// <summary>Andere Anordnung übernehmen und nichts außerhalb der Monitore lassen.</summary>
+    public void ApplyLayout()
+    {
         ApplyProfile();
         foreach (OverlayWindow w in _windows.Values) w.Rescue();
-        _check.Start();
     }
 
     public void Stop()

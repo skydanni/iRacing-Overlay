@@ -56,7 +56,11 @@ public sealed class CarCalculator(string? referenceFolder, string? mapFolder = n
         double? pct = t.Get("LapDistPct"), st = t.Get("SessionTime"), fuel = t.Get("FuelLevel");
         bool? crossed = _laps.Update(pct, st, pit);
         _fuel.Update(crossed, fuel, st);
-        if (!ReferenceEquals(info, _track)) Mapper.SetTrack((_track = info)["WeekendInfo"]);
+        if (!ReferenceEquals(info, _track))
+        {
+            Mapper.SetTrack((_track = info)["WeekendInfo"]);
+            _car = OwnCar(info["DriverInfo"]);
+        }
         Mapper.Update(crossed, pct, st, t.Get("VelocityX"), t.Get("VelocityY"), t.Get("Yaw"), pit);
         PitLoss.Update(Is(t, "OnPitRoad"), Is(t, "PlayerCarInPitStall"), pct, st, fuel, t.Get("PitSvFlags"), _laps);
 
@@ -81,6 +85,7 @@ public sealed class CarCalculator(string? referenceFolder, string? mapFolder = n
         return new CarFrame
         {
             OnTrack = Is(t, "IsOnTrack"),
+            Car = _car,
             Gear = t.Get("Gear") is { } g ? (int)g : null,
             Kmh = t.Get("Speed") * 3.6,
             Rpm = t.Get("RPM"),
@@ -107,6 +112,12 @@ public sealed class CarCalculator(string? referenceFolder, string? mapFolder = n
                 t.Get("SessionTimeRemain"), _laps.Best),
         };
     }
+
+    private string? _car;
+
+    /// <summary>In der Fahrerliste können Nummern fehlen, deshalb nach CarIdx suchen statt nach der Stelle.</summary>
+    private static string? OwnCar(SessionNode info) => info["DriverCarIdx"].Text is { Length: > 0 } me
+        && info["Drivers"].Items.FirstOrDefault(d => d["CarIdx"].Text == me) is { } own && own["CarID"].Text is { Length: > 0 } id ? id : null;
 
     private static bool Is(ITelemetry t, string name) => t.Get(name) is { } v && v != 0;
 

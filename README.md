@@ -8,11 +8,12 @@ Anzeigen für iRacing unter Windows: Delta, Gang, Sprit, Rangliste, Streckenkart
 
 **[⬇ Herunterladen](https://github.com/skydanni/iRacing-Overlay/releases)** · **[Ausführliche Anleitung im Wiki](https://github.com/skydanni/iRacing-Overlay/wiki)**
 
-> **Hinweis:** Version 1.7 ist eine Vorabversion. Der Rundenzähler für die Reifen und das neue Aussehen von Vorfall und Renn-Wecker sind im Spiel noch nicht getestet.
+> **Hinweis:** Version 1.8 ist eine Vorabversion. Die eigene Anordnung je Auto, der Rundenzähler für die Reifen und das neue Aussehen von Vorfall und Renn-Wecker sind im Spiel noch nicht getestet.
 
 ## Was es kann
 
 - **16 Anzeigen**, jede einzeln ein- und ausschaltbar, verschiebbar und in Größe und Deckkraft einstellbar
+- **Eigene Anordnung für jedes Auto**, wird beim Autowechsel von selbst geladen
 - **Profile** für Training, Quali und Rennen, auf Wunsch mit automatischem Wechsel
 - **Boxenmenü über den Ziffernblock**: Sprit, Reifen, Fast Repair und Scheibe, ohne in iRacing zu blättern
 - **Renn-Wecker**, der dich an die Registrierung fürs nächste Rennen erinnert

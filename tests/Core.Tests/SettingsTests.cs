@@ -49,6 +49,45 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void JedesAutoHatSeineAnordnung()
+    {
+        var store = new SettingsStore(FilePath);
+        AppSettings s = store.Load();
+        s.Layout["gear"].X = 100;                           // vor dem ersten Auto eingerichtet
+        Assert.True(s.UseCar("132"));
+        Assert.False(s.UseCar("132"));
+        Assert.Equal(100, s.Layout["gear"].X);
+        Assert.True(s.UseCar("77"));                        // neues Auto beginnt mit der bisherigen Anordnung
+        Assert.Equal(100, s.Layout["gear"].X);
+        (s.Layout["gear"].X, s.Layout["gear"].Scale) = (500, 150);
+        store.Save(s);
+
+        s = store.Load();
+        Assert.Equal(("77", 500), (s.ActiveCar, s.Layout["gear"].X));
+        s.Layout["gear"].X = 600;                           // nach dem Neustart weiter verschoben
+        AppSettings before = s.Clone();
+        s.UseCar("132");
+        Assert.Equal((100, 100), (s.Layout["gear"].X, s.Layout["gear"].Scale));
+        s.Layout["gear"].X = 90;
+        s.UseCar("77");
+        Assert.Equal((600, 150), (s.Layout["gear"].X, s.Layout["gear"].Scale));
+        s.CopyFrom(before);
+        s.UseCar("132");
+        Assert.Equal(100, s.Layout["gear"].X);
+    }
+
+    [Fact]
+    public void BeschaedigteAutosStoerenNicht()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, """{"Version":2,"ActiveCar":null,"Cars":{"":{},"5":null,"6":{"gear":null,"delta":{"X":7,"Scale":1}}}}""");
+        AppSettings s = new SettingsStore(FilePath).Load();
+        Assert.Equal(["6"], s.Cars.Keys);
+        s.UseCar("6");
+        Assert.Equal((16, 7, 50), (s.Layout.Count, s.Layout["delta"].X, s.Layout["delta"].Scale));
+    }
+
+    [Fact]
     public void BeschaedigteDateiWirdAufgehoben()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);

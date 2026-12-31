@@ -34,6 +34,10 @@ und mehr. Es muss nichts installiert werden.
    An/Aus und Deckkraft merkt sich jedes Profil einzeln.
    Position, Größe und Optionen gelten für alle Profile.
 
+   Position und Größe merkt sich das Programm für jedes Auto einzeln und
+   holt sie beim Autowechsel von selbst. Ein neues Auto beginnt mit der
+   Anordnung, die gerade gilt.
+
 
 3) PROFILE
 

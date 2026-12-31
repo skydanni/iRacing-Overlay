@@ -18,7 +18,7 @@ public sealed class OverlayRow(OverlayInfo info, AppSettings settings, Action<st
 {
     private const int DefaultPitLoss = 25;
     private readonly OverlaySettings _s = settings.Active.Overlays[info.Id];
-    private readonly OverlayLayout _layout = settings.Layout[info.Id];
+    private OverlayLayout _layout => settings.Layout[info.Id];       // wechselt mit dem Auto
     private readonly OverlayOptions _options = settings.Options;
     private bool _expanded;
 
@@ -32,6 +32,7 @@ public sealed class OverlayRow(OverlayInfo info, AppSettings settings, Action<st
 
     public bool On { get => _s.On; set { _s.On = value; Changed(); } }
     public int Scale { get => _layout.Scale; set { _layout.Scale = value; Changed(); } }
+    public void LayoutChanged() => Notify(nameof(Scale));
     public int Opacity { get => _s.Opacity; set { _s.Opacity = value; Changed(); } }
     public bool Expanded { get => _expanded; set { _expanded = value; Notify(); } }
 
@@ -185,6 +186,9 @@ public sealed class ConfigModel : Observable
 
     public bool AutoProfile { get => _settings.AutoProfile; set { _settings.AutoProfile = value; Notify(); Changed(); } }
     public string StartMode { get => _settings.StartMode; set { if (value == _settings.StartMode) return; _settings.StartMode = value; Notify(); Changed(); StartModeChanged?.Invoke(); } }
+
+    /// <summary>Anderes Auto: Größen neu anzeigen</summary>
+    public void LayoutChanged() { foreach (OverlayRow r in Rows) r.LayoutChanged(); }
 
     public event Action? StartModeChanged;
 

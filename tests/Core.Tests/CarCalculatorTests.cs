@@ -76,6 +76,16 @@ public sealed class CarCalculatorTests : IDisposable
     }
 
     [Fact]
+    public void EigenesAutoAuchMitLueckenInDerFahrerliste()
+    {
+        string? Car(string yaml) => new CarCalculator(null).Update(new Fake { Session = SessionNode.Parse(yaml) }, 1).Car;
+        const string List = " Drivers:\n - CarIdx: 0\n   CarID: 5\n - CarIdx: 7\n   CarID: 77\n";
+        Assert.Equal("77", Car("DriverInfo:\n DriverCarIdx: 7\n" + List));
+        Assert.Null(Car("DriverInfo:\n DriverCarIdx: 3\n" + List));
+        Assert.Null(Car("DriverInfo:\n" + List));
+    }
+
+    [Fact]
     public void WerteUebernehmen()
     {
         var t = new Fake();

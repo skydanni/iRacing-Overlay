@@ -36,7 +36,7 @@ public sealed class OverlaySettings
     public int Opacity { get; set; } = 50;
 }
 
-/// <summary>Position und Größe gelten für alle Profile gemeinsam.</summary>
+/// <summary>Position und Größe gelten für alle Profile gemeinsam, aber für jedes Auto einzeln.</summary>
 public sealed class OverlayLayout
 {
     public const int MinScale = 50, MaxScale = 200;
@@ -95,7 +95,12 @@ public sealed class AppSettings
 
     public int Version { get; set; } = CurrentVersion;
     public string ActiveProfile { get; set; } = "";
+    /// <summary>Die gerade gültige Anordnung, also die von <see cref="ActiveCar"/></summary>
     public Dictionary<string, OverlayLayout> Layout { get; set; } = [];
+    /// <summary>Zuletzt gefahrenes Auto (CarID), leer = noch keins</summary>
+    public string ActiveCar { get; set; } = "";
+    /// <summary>Anordnung je Auto. Die des aktiven Autos ist dasselbe Objekt wie <see cref="Layout"/>.</summary>
+    public Dictionary<string, Dictionary<string, OverlayLayout>> Cars { get; set; } = [];
     public OverlayOptions Options { get; set; } = new();
     public List<Profile> Profiles { get; set; } = [];
     public KeypadSettings Keypad { get; set; } = new();
@@ -110,6 +115,16 @@ public sealed class AppSettings
     public static readonly IReadOnlyList<(string Session, string Profile)> Sessions = [("practice", "Training"), ("qualify", "Quali"), ("race", "Rennen")];
 
     public Profile Active => Profiles.First(p => p.Name == ActiveProfile);
+
+    /// <summary>Anordnung dieses Autos holen. Ein neues Auto beginnt mit der bisherigen. False = war schon aktiv</summary>
+    public bool UseCar(string car)
+    {
+        if (car.Length == 0 || car == ActiveCar) return false;
+        if (!Cars.TryGetValue(car, out var layout))
+            Cars[car] = layout = Layout.ToDictionary(l => l.Key, l => new OverlayLayout { X = l.Value.X, Y = l.Value.Y, Scale = l.Value.Scale });
+        (ActiveCar, Layout) = (car, layout);
+        return true;
+    }
 
     /// <summary>Freier Name: "Rennen", "Rennen 2", "Rennen 3" ...</summary>
     public string FreeName(string wanted, Profile? self = null)
@@ -150,8 +165,8 @@ public sealed class AppSettings
     /// <summary>Unabhängige Kopie, zum Zurücknehmen einer Übernahme</summary>
     public AppSettings Clone() => JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(this))!.Normalize();
 
-    public void CopyFrom(AppSettings o) => (ActiveProfile, Layout, Options, Profiles, Keypad, StartMode, AutoProfile, SessionProfiles, Log)
-        = (o.ActiveProfile, o.Layout, o.Options, o.Profiles, o.Keypad, o.StartMode, o.AutoProfile, o.SessionProfiles, o.Log);
+    public void CopyFrom(AppSettings o) => (ActiveProfile, Layout, ActiveCar, Cars, Options, Profiles, Keypad, StartMode, AutoProfile, SessionProfiles, Log)
+        = (o.ActiveProfile, o.Layout, o.ActiveCar, o.Cars, o.Options, o.Profiles, o.Keypad, o.StartMode, o.AutoProfile, o.SessionProfiles, o.Log);
 
     /// <summary>Fehlendes ergänzen und Unmögliches begrenzen, damit eine beschädigte Datei nie stört.</summary>
     public AppSettings Normalize()
@@ -165,11 +180,14 @@ public sealed class AppSettings
             Profiles = [new() { Name = "Training" }, new() { Name = "Quali" }, new() { Name = "Rennen" }];
         if (Profiles.All(p => p.Name != ActiveProfile)) ActiveProfile = Profiles[0].Name;
 
+        ActiveCar ??= "";
+        Cars = (Cars ?? []).Where(c => c.Key.Length > 0 && c.Value is not null).ToDictionary();
+        if (ActiveCar.Length > 0) Cars[ActiveCar] = Layout;
+        FillLayout(Layout);
+        foreach (var layout in Cars.Values) FillLayout(layout);
+
         foreach (OverlayInfo info in OverlayInfo.All)
         {
-            if (!Layout.TryGetValue(info.Id, out OverlayLayout? l) || l is null)
-                Layout[info.Id] = l = new() { X = info.X, Y = info.Y };
-            l.Scale = Math.Clamp(l.Scale, OverlayLayout.MinScale, OverlayLayout.MaxScale);
             foreach (Profile p in Profiles)
             {
                 p.Overlays ??= [];
@@ -202,6 +220,16 @@ public sealed class AppSettings
         if (Options.AlarmRepeat is not (RaceAlarm.Once or RaceAlarm.Hourly or RaceAlarm.Daily)) Options.AlarmRepeat = RaceAlarm.Once;
         if (Options.PitLoss != 0) Options.PitLoss = Math.Clamp(Options.PitLoss, OverlayOptions.MinPitLoss, OverlayOptions.MaxPitLoss);
         return this;
+    }
+
+    private static void FillLayout(Dictionary<string, OverlayLayout> layout)
+    {
+        foreach (OverlayInfo info in OverlayInfo.All)
+        {
+            if (!layout.TryGetValue(info.Id, out OverlayLayout? l) || l is null)
+                layout[info.Id] = l = new() { X = info.X, Y = info.Y };
+            l.Scale = Math.Clamp(l.Scale, OverlayLayout.MinScale, OverlayLayout.MaxScale);
+        }
     }
 
     /// <summary>Dateien der Version 1 hatten Position, Größe und Optionen je Profil. Übernommen wird das aktive

@@ -114,6 +114,16 @@ public static class Program
             if (settings.AutoProfile && settings.SessionProfiles[now] is { Length: > 0 } profile) model!.ActiveProfile = profile;
         }
 
+        // Auch in der Garage. Während des Verschiebens nicht, sonst springen die Anzeigen unter der Maus weg.
+        void FollowCar()
+        {
+            if (overlays.Editing || source.Read()?.Car is not { } car || !settings.UseCar(car)) return;
+            Log.Note("Auto: " + car);
+            overlays.ApplyLayout();
+            model!.LayoutChanged();
+            SaveSoon();
+        }
+
         model = new ConfigModel(settings,
             id => { overlays.Apply(id); SaveSoon(); },
             () => { overlays.ApplyProfile(); SaveSoon(); },
@@ -127,6 +137,7 @@ public static class Program
             model.Connected = connected;
             if (!demo) model.Status = connected ? "iRacing verbunden" : "Warte auf iRacing";
             if (!connected) session = null;
+            FollowCar();
             FollowSession();
             ApplyKeys();
             model.AlarmRow.CheckAlarm();
